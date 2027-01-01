@@ -1,16 +1,18 @@
-# Dead Signal
+# მკვდარი სიგნალი
 
-![Dead Signal](cover.png)
+![მკვდარი სიგნალი](cover.png)
 
-The war is over. The machines did not stop.
+**ითამაშე: https://vaxokh.github.io/dead-signal/**
 
-Cross the wasteland, find out who is still human, and save ten people. Then lock the bunker door and find the robot hiding among them.
+ომი დასრულდა. რობოტები არ გაჩერებულან.
 
-**Controls:** WASD to move, mouse to aim, click or F to shoot, E to talk, M to mute. Needs a keyboard. Best with headphones.
+გადაკვეთე უდაბნო, გაარკვიე, ვინ არის ისევ ადამიანი, და გადაარჩინე ათი ადამიანი. შემდეგ ჩაკეტე ბუნკერის კარი და იპოვე რობოტი, რომელიც მათ შორის იმალება.
 
-The whole game is one file, `index.html`, made with HTML, CSS and JavaScript. Open it in a browser to play.
+**მართვა:** WASD მოძრაობა, მაუსი დამიზნება, კლიკი ან F სროლა, E საუბარი, M ხმა. საჭიროა კლავიატურა. სჯობს ყურსასმენებით.
 
-![Village](screenshot1.png)
-![Car](screenshot2.png)
+მთელი თამაში ერთი ფაილია, `index.html`. ის HTML-ით, CSS-ითა და JavaScript-ით არის დაწერილი.
 
-Inspired by the story "Second Variety" by Philip K. Dick.
+![სოფელი](screenshot1.png)
+![მანქანა](screenshot2.png)
+
+შთაგონებულია ფილიპ დიკის მოთხრობით „Second Variety“.
