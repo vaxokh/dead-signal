@@ -2,12 +2,16 @@
 <html lang="ka">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#08080c">
 <title>მკვდარი სიგნალი</title>
 <meta name="description" content="მკვდარი სიგნალი: ბნელი პიქსელური თამაში გადარჩენაზე. გაარკვიე, ვინ არის ადამიანი, გადაარჩინე ათი ადამიანი და იპოვე რობოტი ბუნკერში.">
 <style>
-  html, body { margin: 0; height: 100%; background: #08080c; overflow: hidden; }
-  canvas { display: block; width: 100vw; height: 100vh; cursor: crosshair; }
+  html, body { margin: 0; height: 100%; background: #08080c; overflow: hidden; overscroll-behavior: none; }
+  body { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+  canvas { display: block; position: fixed; left: 0; top: 0; width: 100%; height: 100%; cursor: crosshair; }
 </style>
 </head>
 <body>
@@ -22,6 +26,9 @@ const PLAYER_SPEED = 5, CLAW_SPEED = 3.4, CLAWS_BEFORE_CAMP = 2, CLAWS_PER_100M 
 const ROCK_COUNT = 255, BULLET_SPEED = 18;
 
 // ---------- Dialogue: add your own lines here ----------
+let touch = matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 0 && /Android|iPhone|iPad|Mobile/.test(navigator.userAgent);      // true on a phone. A key or a mouse turns it off, a finger turns it on.
+const VERSION = "ვერსია 20";
+
 const QUESTIONS = ["საიდან მოხვედი?", "ბოლოს როდის ჭამე?", "ყველაზე მეტად რა გენატრება?"];
 const NORMAL = [
   ["მდინარის ბანაკიდან. კლანჭები იატაკიდან ამოვიდნენ. გამოვიქეცი.",
@@ -309,6 +316,7 @@ function updateEngine() {
 function toggleMute() { muted = !muted; if (audio) master.gain.value = muted ? 0 : VOLUME; }
 document.addEventListener("visibilitychange", () => {
   if (audio && audio.suspend) document.hidden ? audio.suspend() : audio.resume();
+  if (document.hidden && touch) { letGo(); if (state === "playing") press("Escape"); }        // somebody is calling you: pause
 });
 
 // ---------- The world ----------
@@ -497,14 +505,11 @@ function deleteSlot(i) {
 function startFilm(scenes, after) { film = scenes; afterFilm = after; introPage = 0; introTime = 0; state = "intro"; }
 function endFilm() { state = "playing"; saveGame({ filmSeen: true }); showAct("პირველი მოქმედება", "გზა"); }
 
-// Where each slot is on the screen (the screen is 720 tall here)
-const slotBox = (i, w) => ({ x: w / 2 - 370, y: 150 + i * 118, w: 740, h: 104 });
-const deleteBox = (i, w) => { const b = slotBox(i, w); return { x: b.x + b.w - 120, y: b.y + 34, w: 100, h: 36 }; };
+// Where each slot is on the screen (see sheet())
+const slotBox = (i, w) => touch ? { x: w / 2 - 440 + i % 2 * 446, y: 84 + Math.floor(i / 2) * 172, w: 434, h: 160 } : ({ x: w / 2 - 370, y: 150 + i * 118, w: 740, h: 104 });
+const deleteBox = (i, w) => { const b = slotBox(i, w); return touch ? { x: b.x + b.w - 128, y: b.y + 106, w: 118, h: 46 } : { x: b.x + b.w - 120, y: b.y + 34, w: 100, h: 36 }; };
 const inside = (m, b) => m.x >= b.x && m.x <= b.x + b.w && m.y >= b.y && m.y <= b.y + b.h;
-function mouseOnMenu() {
-  const scale = Math.min(innerHeight / 720, innerWidth / 900);
-  return { x: mouse.x / scale, y: (mouse.y - (innerHeight - 720 * scale) / 2) / scale, width: innerWidth / scale };
-}
+const mouseOnMenu = () => onSheet(mouse.x, mouse.y);
 function clickSlots() {
   const m = mouseOnMenu();
   for (let i = 0; i < SLOTS; i++) {
@@ -767,14 +772,9 @@ function update(dt) {
   time += dt;
   if (car.driving) { updateDrive(dt); return; }
 
-  let dx = 0, dy = 0;
-  if (keys.KeyW || keys.ArrowUp) dy--;
-  if (keys.KeyS || keys.ArrowDown) dy++;
-  if (keys.KeyA || keys.ArrowLeft) dx--;
-  if (keys.KeyD || keys.ArrowRight) dx++;
-  const length = Math.hypot(dx, dy) || 1;
-  player.x += dx / length * playerSpeed() * dt;
-  player.y += dy / length * playerSpeed() * dt;
+  const { dx, dy } = moveInput();
+  player.x += dx * playerSpeed() * dt;
+  player.y += dy * playerSpeed() * dt;
   survivors.forEach(s => { if (!s.following && !s.revealed) pushOut(player, s); });
   hitWorld(player);
   if (player.x > GATE_X - 0.6 && player.x < GATE_X + 2) {
@@ -850,7 +850,7 @@ const GUN_ORDER = ["pistol", "shotgun", "knife"];
 const SHOP = [
   { name: "ახალი პური", words: () => "უფრო სწრაფად ირბენ (" + kit.bread + " / 3)", price: 30, full: () => kit.bread >= 3, buy() { kit.bread++; } },
   { name: "ხორცის ჩაშუშული", words: () => "+25 სიცოცხლე (" + kit.stew + " / 4)", price: 40, full: () => kit.stew >= 4, buy() { kit.stew++; player.health += 25; } },
-  { name: "წამალი", words: () => "დააჭირე H-ს: +50 სიცოცხლე (გაქვს " + kit.medkits + ")", price: 20, full: () => kit.medkits >= 9, buy() { kit.medkits++; } },
+  { name: "წამალი", words: () => (touch ? "" : "დააჭირე H-ს: ") + "+50 სიცოცხლე (გაქვს " + kit.medkits + ")", price: 20, full: () => kit.medkits >= 9, buy() { kit.medkits++; } },
   { name: "თოფი", words: () => "6 ტყვია ერთად, ახლო მანძილზე", price: 80, full: () => kit.guns.includes("shotgun"), buy() { kit.guns.push("shotgun"); kit.gun = "shotgun"; } },
   { name: "დანა", words: () => "სწრაფი დარტყმები მტერს უკან აგდებს", price: 50, full: () => kit.guns.includes("knife"), buy() { kit.guns.push("knife"); kit.gun = "knife"; } }
 ];
@@ -924,13 +924,14 @@ function roadIsGood(road) {
 // ---------- The trader: people on the left, things to buy on the right ----------
 function openShop() { state = "shop"; shopPick = 0; shopWords = "მომიყვანე ნამდვილი ადამიანები და გადაგიხდი. რობოტები არა!"; sounds.talk(); }
 function shopRows() {
+  const count = survivors.filter(s => s.following).length, gap = Math.min(62, 386 / Math.max(1, Math.min(9, count)));      // for phones
   const people = survivors.filter(s => s.following).slice(0, 9).map((s, i) => ({
-    person: s, x: -410, y: 205 + i * 42, w: 360, h: 38, name: s.name, words: s.lena ? "შენთან რჩება" : "აქ დატოვება: +" + REWARD, off: !!s.lena
+    person: s, ...(touch ? { x: -430, y: 90 + i * gap, w: 385, h: gap - 5 } : { x: -410, y: 205 + i * 42, w: 360, h: 38 }), name: s.name, words: s.lena ? "შენთან რჩება" : "აქ დატოვება: +" + REWARD, off: !!s.lena
   }));
   const things = SHOP.map((item, i) => ({
-    item, x: -10, y: 205 + i * 66, w: 420, h: 60, name: item.name, words: item.words(), off: item.full() || kit.money < item.price
+    item, ...(touch ? { x: -30, y: 90 + i * 77, w: 460, h: 71 } : { x: -10, y: 205 + i * 66, w: 420, h: 60 }), name: item.name, words: item.words(), off: item.full() || kit.money < item.price
   }));
-  return [...people, ...things, { close: true, x: -410, y: 600, w: 820, h: 40, name: "წასვლა", words: "ESC" }];
+  return [...people, ...things, { close: true, ...(touch ? { x: 300, y: 8, w: 130, h: 46 } : { x: -410, y: 600, w: 820, h: 40 }), name: "წასვლა", words: "ESC" }];
 }
 function useShopRow(row) {
   if (!row) return;
@@ -1111,18 +1112,19 @@ function enterCar() {
   if (enemiesNear()) { showMessage("ჯერ რობოტებს მიხედე!"); return; }
   if (notEnoughPeople()) return;
   const back = survivors.filter(s => s.following && !s.lena);
-  if (!lenaInCar() && !car.sure) { car.sure = true; showMessage("ლენას გარეშე არავინ გამოგყვება. მარტო წასასვლელად კიდევ დააჭირე E-ს."); return; }
+  if (!lenaInCar() && !car.sure) { car.sure = true; showMessage("ლენას გარეშე არავინ გამოგყვება. მარტო წასასვლელად კიდევ " + (touch ? "შეეხე მანქანის ღილაკს." : "დააჭირე E-ს.")); return; }
   if (!lenaInCar()) back.forEach(s => { s.following = false; });
   saveRoad(VILLAGE_X.length);
   Object.assign(car, { driving: true, ready: true, speed: 0, nextHunter: time + 3 });
   claws = []; bullets = [];
   sounds.carStart();
-  showMessage(lenaInCar() ? "ლენა: „შენ მართავ, მე ვისვრი. წავედით!“      D გაზი   A მუხრუჭი   W S საჭე" : "D გაზი   A მუხრუჭი   W S საჭე   სასროლად გეჭიროს F");
+  const how = touch ? "ჯოისტიკი: მარჯვნივ გაზი, მარცხნივ მუხრუჭი, ზემოთ და ქვემოთ საჭე" : "D გაზი   A მუხრუჭი   W S საჭე";
+  showMessage(lenaInCar() ? "ლენა: „შენ მართავ, მე ვისვრი. წავედით!“      " + how : how + (touch ? "" : "   სასროლად გეჭიროს F"));
 }
 
 function updateDrive(dt) {
-  const gas = keys.KeyD || keys.ArrowRight, brake = keys.KeyA || keys.ArrowLeft;
-  const steer = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
+  const gas = keys.KeyD || keys.ArrowRight || stick.dx > 0.25, brake = keys.KeyA || keys.ArrowLeft || stick.dx < -0.4;
+  const steer = stick.dy || (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
   car.speed = Math.max(0, Math.min(CAR_SPEED, car.speed + (gas ? 8 : brake ? -16 : -3) * dt));
   car.x += car.speed * dt;
   car.y += steer * 8 * Math.min(1, car.speed / 5) * dt;
@@ -1428,12 +1430,13 @@ function whatWeKnow(p) {
 
 // ---------- The notebook. At night you also use it to choose somebody. ----------
 let noteMode = "day", notePick = 0, noteSure = false;
-function openNotes(mode) { state = "notes"; noteMode = mode; notePick = mode === "night" ? noteRows().length - 1 : 0; noteSure = false; sounds.talk(); }
+function openNotes(mode) { state = "notes"; noteScroll = 0; noteMode = mode; notePick = mode === "night" ? noteRows().length - 1 : 0; noteSure = false; sounds.talk(); }
 function noteRows() {
+  const list = touch && noteList();
   const people = [...survivors].sort((a, b) => a.name.localeCompare(b.name)).slice(0, 26);
   const half = Math.max(8, Math.ceil(people.length / 2));
-  return [...people.map((person, i) => ({ person, x: i < half ? -430 : 6, y: 184 + (i % half) * 36, w: 424, h: 33 })),
-    { nobody: true, x: -430, y: 664, w: 860, h: 34 }];
+  return [...people.map((person, i) => ({ person, ...(touch ? { x: i % 2 ? 6 : -430, y: list.top + Math.floor(i / 2) * 56 - noteScroll, w: 424, h: 51 } : { x: i < half ? -430 : 6, y: 184 + (i % half) * 36, w: 424, h: 33 }) })),
+    { nobody: true, ...(!touch ? { x: -430, y: 664, w: 860, h: 34 } : noteMode === "night" ? { x: -430, y: 430, w: 860, h: 46 } : { x: 300, y: 8, w: 130, h: 46 }) }];
 }
 function useNoteRow(row) {
   if (!row) return;
@@ -1456,7 +1459,11 @@ function noteKeys(code) {
   else if (code === "Escape" || code === "KeyN" || code === "KeyQ") { state = "playing"; }
   if (notePick !== old) noteSure = false;
 }
-function notesMouse() { const m = mouseOnMenu(); return noteRows().findIndex(r => inside(m, { ...r, x: m.width / 2 + r.x })); }
+function notesMouse() {
+  const m = mouseOnMenu(), list = touch && noteList();
+  return noteRows().findIndex(r => inside(m, { ...r, x: m.width / 2 + r.x }) && (!touch || r.nobody || m.y > list.top && m.y < list.bottom));
+}
+const noClueWords = () => day === 1 ? "ჯერ არაფერი მომხდარა." : "სამხილი ჯერ არ არის. გაჩხრიკე ადგილი, სადაც " + mystery.victim.name + " მოკვდა.";
 function drawNotes(w, mid) {
   const night = noteMode === "night", rows = noteRows(), over = notesMouse();
   if (mouse.moved && over >= 0 && over !== notePick) { notePick = over; noteSure = false; }
@@ -1465,7 +1472,7 @@ function drawNotes(w, mid) {
   text(night ? "ღამე " + day + ": ვის მოკლავ?" : "ბლოკნოტი, დღე " + day, mid - 430, 36, 26, night ? "#ff6b5e" : "#fff", "left");
   text("ცოცხალია: " + survivors.length + (mystery.dead.length ? "     დაიღუპა: " + mystery.dead.slice(-5).join(", ") : ""), mid + 430, 36, 16, "#a5a5b0", "right");
   const clues = mystery.clues.slice(-4);
-  if (!clues.length) text(day === 1 ? "ჯერ არაფერი მომხდარა." : "სამხილი ჯერ არ არის. გაჩხრიკე ადგილი, სადაც " + mystery.victim.name + " მოკვდა.", mid - 430, 76, 18, "#ccd9e6", "left");
+  if (!clues.length) text(noClueWords(), mid - 430, 76, 18, "#ccd9e6", "left");
   clues.forEach((clue, i) => text("\u2022 " + clue, mid - 430, 74 + i * 25, 18, YELLOW, "left"));
   rows.forEach((row, i) => {
     const x = mid + row.x, active = i === notePick;
@@ -1611,13 +1618,8 @@ function nextStepTo(thing, target) {
 }
 function updateBunker(dt) {
   time += dt;
-  let dx = 0, dy = 0;
-  if (keys.KeyW || keys.ArrowUp) dy--;
-  if (keys.KeyS || keys.ArrowDown) dy++;
-  if (keys.KeyA || keys.ArrowLeft) dx--;
-  if (keys.KeyD || keys.ArrowRight) dx++;
-  const length = Math.hypot(dx, dy) || 1;
-  player.x += dx / length * playerSpeed() * dt; player.y += dy / length * playerSpeed() * dt;
+  const { dx, dy } = moveInput();
+  player.x += dx * playerSpeed() * dt; player.y += dy * playerSpeed() * dt;
   hitWalls(player);
 
   for (const s of survivors) {
@@ -1651,7 +1653,7 @@ function doJob() {
   const [place] = currentJob();
   if (place === "bed") { day === 1 ? nightFalls(null) : openNotes("night"); return; }
   stage = "free";
-  if (place === "power") { sounds.stamp(); showMessage("შუქი ინთება. ბლოკნოტის გასახსნელად დააჭირე N-ს."); }
+  if (place === "power") { sounds.stamp(); showMessage(touch ? "შუქი ინთება. ბლოკნოტის ღილაკი მარჯვნივ არის." : "შუქი ინთება. ბლოკნოტის გასახსნელად დააჭირე N-ს."); }
   else { mystery.clues.push(mystery.clue); sounds.glitch(); showMessage(mystery.clue); }
   saveBunker();
 }
@@ -1667,7 +1669,7 @@ function bunkerTalkKeys(code) {
 
 // ---------- Drawing the bunker ----------
 function drawBunkerWorld(w, h) {
-  const unit = h / 15, power = stage !== "power" && !fighting, now = performance.now();
+  const unit = h / unitsTall(), power = stage !== "power" && !fighting, now = performance.now();
   box(0, 0, w, h, "#08080c");
   ctx.save();
   ctx.translate(w / 2, h / 2); ctx.scale(unit, unit); ctx.translate(-view.x, -view.y);
@@ -1786,48 +1788,53 @@ const friendInReach = () => survivors.filter(s => s.following && dist(s, player)
 addEventListener("keydown", event => {
   if (/^(Arrow|Space)/.test(event.code)) event.preventDefault();
   if (event.repeat) return;
+  if (/^(Key|Digit|Arrow|Space|Enter|Escape)/.test(event.code)) touch = false;       // not the volume buttons of a phone
   startAudio();
-  if (event.code === "KeyM") toggleMute();
   keys[event.code] = true;
-  const key = event.key.toLowerCase();
-
-  if (state === "title") { if (event.code === "Space" || event.code === "Enter") openSlots(); }
-  else if (state === "slots") slotKeys(event.code);
+  press(event.code, event.key.toLowerCase());
+});
+// The job is closer than the nearest person
+const jobFirst = () => jobInReach() && !(survivorInReach() && dist(survivorInReach(), player) < dist(PLACES[currentJob()[0]], player));
+// What every key does
+function press(code, key = "") {
+  if (code === "KeyM") toggleMute();
+  if (state === "title") { if (code === "Space" || code === "Enter") openSlots(); }
+  else if (state === "slots") slotKeys(code);
   else if (state === "paused") {
-    if (event.code === "Escape" || event.code === "Space") state = "playing";
-    if (event.code === "KeyQ") { saveGame(); openSlots(); }
+    if (code === "Escape" || code === "Space") state = "playing";
+    if (code === "KeyQ") { saveGame(); openSlots(); }
   }
   else if (state === "intro") {
-    if (event.code === "Space") nextIntroPage();
-    if (event.code === "Enter") { introPage = film.length; afterFilm(); }
+    if (code === "Space") nextIntroPage();
+    if (code === "Enter") { introPage = film.length; afterFilm(); }
   }
-  else if (state === "story") { if (event.code === "Space") nextLine(); }
+  else if (state === "story") { if (code === "Space") nextLine(); }
   else if (state === "playing") {
-    if (event.code === "Escape") { state = "paused"; saveGame(); return; }
-    if (car.driving) { if (event.code === "KeyH") useMedkit(); return; }
-    if (event.code === "KeyE" && carInReach()) { enterCar(); return; }
-    if (fighting && chapter === 3 && event.code === "KeyE") return;
-    if (chapter === 3 && event.code === "KeyN" && !fighting) { openNotes("day"); return; }
-    if (chapter === 3 && event.code === "KeyE" && jobInReach() && !(survivorInReach() && dist(survivorInReach(), player) < dist(PLACES[currentJob()[0]], player))) { doJob(); return; }
-    if (event.code === "KeyH") useMedkit();
-    if (/^(Digit|Numpad)[1-3]$/.test(event.code)) switchGun(Number(event.code.slice(-1)) - 1);
-    if (event.code === "KeyE" && traderInReach()) {
+    if (code === "Escape") { state = "paused"; saveGame(); return; }
+    if (car.driving) { if (code === "KeyH") useMedkit(); return; }
+    if (code === "KeyE" && carInReach()) { enterCar(); return; }
+    if (fighting && chapter === 3 && code === "KeyE") return;
+    if (chapter === 3 && code === "KeyN" && !fighting) { openNotes("day"); return; }
+    if (chapter === 3 && code === "KeyE" && jobFirst()) { doJob(); return; }
+    if (code === "KeyH") useMedkit();
+    if (/^(Digit|Numpad)[1-3]$/.test(code)) switchGun(Number(code.slice(-1)) - 1);
+    if (code === "KeyE" && traderInReach()) {
       if (enemiesNear()) showMessage("მოვაჭრე: „ჯერ რობოტებს მიხედე!“"); else openShop();
       return;
     }
     const s = survivorInReach() || friendInReach();
-    if (event.code === "KeyE" && s) { talkingTo = s; s.met = true; lastAnswer = chapter === 3 ? (day === 1 ? "გამარჯობა. გადავრჩით!" : pick(["რისი გაგება გინდა?", "მე არ ვიყავი.", "ამაზე ფიქრს ვერ ვწყვეტ."])) : s.following ? "რა მოხდა? რატომ გავჩერდით?" : s.wounded ? "დამეხმარე... ფეხი. სიარული არ შემიძლია. აქ ნუ დამტოვებ." : "გთხოვ... არ მესროლო. მე " + s.name + " მქვია."; state = "talking"; sounds.talk(); }
+    if (code === "KeyE" && s) { talkingTo = s; s.met = true; lastAnswer = chapter === 3 ? (day === 1 ? "გამარჯობა. გადავრჩით!" : pick(["რისი გაგება გინდა?", "მე არ ვიყავი.", "ამაზე ფიქრს ვერ ვწყვეტ."])) : s.following ? "რა მოხდა? რატომ გავჩერდით?" : s.wounded ? "დამეხმარე... ფეხი. სიარული არ შემიძლია. აქ ნუ დამტოვებ." : "გთხოვ... არ მესროლო. მე " + s.name + " მქვია."; state = "talking"; sounds.talk(); }
   }
-  else if (state === "shop") shopKeys(event.code);
-  else if (state === "notes") noteKeys(event.code);
-  else if (state === "talking" && chapter === 3) bunkerTalkKeys(event.code);
+  else if (state === "shop") shopKeys(code);
+  else if (state === "notes") noteKeys(code);
+  else if (state === "talking" && chapter === 3) bunkerTalkKeys(code);
   else if (state === "talking") {
-    const number = ["Digit1", "Digit2", "Digit3"].indexOf(event.code);
-    const pad = ["Numpad1", "Numpad2", "Numpad3"].indexOf(event.code);
+    const number = ["Digit1", "Digit2", "Digit3"].indexOf(code);
+    const pad = ["Numpad1", "Numpad2", "Numpad3"].indexOf(code);
     if (number >= 0 || pad >= 0) { lastAnswer = talkingTo.answers[Math.max(number, pad)]; sounds.talk(); }
-    if (event.code === "KeyT" && talkingTo.following) state = "playing";       // keep them with you
-    else if (event.code === "KeyT" && talkingTo.wounded && !talkingTo.helped) { state = "playing"; helpWounded(talkingTo); }
-    else if (event.code === "KeyT") {
+    if (code === "KeyT" && talkingTo.following) state = "playing";       // keep them with you
+    else if (code === "KeyT" && talkingTo.wounded && !talkingTo.helped) { state = "playing"; helpWounded(talkingTo); }
+    else if (code === "KeyT") {
       // Robots give a medkit too, so the gift is not a clue!
       const s = talkingTo;
       s.following = true;
@@ -1838,33 +1845,37 @@ addEventListener("keydown", event => {
       showMessage(s.name + (s.gaveMedkit ? " ისევ შენთან ერთადაა." : " გემატება და წამალს გიყოფს. +30 სიცოცხლე"));
       s.gaveMedkit = true;
       state = "playing";
-    } else if (key === "q" || event.code === "KeyQ") {
+    } else if (key === "q" || code === "KeyQ") {
       if (talkingTo.following) { talkingTo.following = false; showMessage(toName(talkingTo.name) + " ეუბნები, რომ აქ დარჩეს."); }
       state = "playing";
     }
   }
-  else if (state === "ended" && event.code === "Escape") openSlots();
-  else if (state === "ended" && event.code === "KeyR") {
+  else if (state === "ended" && code === "Escape") openSlots();
+  else if (state === "ended" && code === "KeyR") {
     // If you died after the camp, start again from the camp.
     if (endTitle === "YOU DIED" && chapter === 3) { const again = fighting; loadBunker(bunkerSave); if (again) { startFight(robotsInside()[0]); return; } }
     else buildWorld(endTitle === "YOU DIED" ? chapter : 1, endTitle === "YOU DIED" && chapter === 2 ? savedRoad : null);
     state = "playing"; }
-});
+}
 addEventListener("keyup", event => { keys[event.code] = false; });
-addEventListener("blur", () => { for (const k in keys) keys[k] = false; mouse.held = false; });
-addEventListener("mousemove", event => { mouse.x = event.clientX; mouse.y = event.clientY; mouse.moved = true; });
+addEventListener("blur", () => { for (const k in keys) keys[k] = false; mouse.held = false; letGo(); });
+addEventListener("mousemove", event => { if (event.movementX || event.movementY) touch = false;      // phones send one fake mouse event
+  mouse.x = event.clientX; mouse.y = event.clientY; mouse.moved = true; });
 addEventListener("mousedown", event => {
   mouse.x = event.clientX; mouse.y = event.clientY;
   startAudio();
   if (event.button !== 0) return;
+  touch = false;
+  if (state === "playing") { mouse.held = true; aimAtMouse(); shoot(); } else clickMenu();
+});
+function clickMenu() {
   if (state === "title") openSlots();
   else if (state === "slots") clickSlots();
   else if (state === "shop") { const i = shopMouse(); if (i >= 0) { shopPick = i; useShopRow(shopRows()[i]); } }
   else if (state === "notes") { const i = notesMouse(); if (i >= 0) { if (i !== notePick) noteSure = false; notePick = i; useNoteRow(noteRows()[i]); } }
   else if (state === "intro") nextIntroPage();
   else if (state === "story") nextLine();
-  else if (state === "playing") { mouse.held = true; aimAtMouse(); shoot(); }
-});
+}
 function nextIntroPage() { introPage++; introTime = 0; if (introPage >= film.length) afterFilm(); }
 // Sounds for the films. every(1, sound) plays a sound once a second.
 // "at" is true for one frame, when the film passes that moment.
@@ -1904,11 +1915,12 @@ function keyboardAim() {
 // Runs every frame while playing. Hold F or the mouse button to keep shooting.
 function aimAndShoot() {
   if (car.driving) return;                     // you are driving, Lena shoots
-  if (!(keys.KeyF && keyboardAim())) aimAtMouse();
+  if (touch) touchAim();
+  else if (!(keys.KeyF && keyboardAim())) aimAtMouse();
   if (keys.KeyF || mouse.held) shoot();
 }
 function mouseInWorld() {
-  const unit = innerHeight / 15;
+  const unit = innerHeight / unitsTall();
   return { x: view.x + (mouse.x - innerWidth / 2) / unit, y: view.y + (mouse.y - innerHeight / 2) / unit };
 }
 function aimAtMouse() { const m = mouseInWorld(); player.aim = Math.atan2(m.y - player.y, m.x - player.x); }
@@ -1916,7 +1928,7 @@ function aimAtMouse() { const m = mouseInWorld(); player.aim = Math.atan2(m.y - 
 const enemiesNear = () => !!monster || claws.some(c => c.awake && dist(c, player) < 11) || survivors.some(s => s.revealed);
 // A friend you are pointing right at. Never during a fight, so you can't shoot them by accident.
 function friendUnderMouse() {
-  if (state !== "playing" || keys.KeyF || enemiesNear()) return undefined;
+  if (touch || state !== "playing" || keys.KeyF || enemiesNear()) return undefined;      // on a phone, send a friend away first
   const m = mouseInWorld();
   return survivors.find(s => s.following && dist(s, m) < 0.75);
 }
@@ -1945,13 +1957,13 @@ function drawPicture(thing, picture, size) {
 }
 
 function drawWorld(w, h) {
-  const unit = h / 15;
+  const unit = h / unitsTall();
   ctx.save();
   ctx.translate(w / 2, h / 2); ctx.scale(unit, unit); ctx.translate(-view.x, -view.y);
   ctx.imageSmoothingEnabled = false;
 
   box(0, -MAP_HALF, MAP_LENGTH, MAP_HALF * 2, "#6b5c4f");
-  const sees = (x, extra = 3) => Math.abs(x - view.x) < w / h * 7.5 + extra;          // only draw what is on the screen
+  const sees = (x, extra = 3) => Math.abs(x - view.x) < w / h * unitsTall() / 2 + extra;          // only draw what is on the screen
   patches.forEach(p => sees(p.x) && box(p.x, p.y, p.w, p.h, "#5c4f45"));
   box(BUNKER_X, -MAP_HALF, 6, MAP_HALF * 2, "#4d545c");
   box(BUNKER_X, -MAP_HALF, 0.2, MAP_HALF * 2, "#f2bf4d");
@@ -2021,6 +2033,8 @@ function playTime(seconds) {
   const minutes = Math.floor(seconds / 60);
   return minutes < 60 ? minutes + " წთ" : Math.floor(minutes / 60) + " სთ " + minutes % 60 + " წთ";
 }
+const slotWords = save => !save.filmSeen ? "ომი" : save.chapter === 3 && bunkerSaveIsGood(save.bunker) ? "მოქმედება 2: ბუნკერი, დღე " + save.bunker.day : save.chapter >= 2 ? (roadIsGood(save.road) ? "მოქმედება 1: " + VILLAGE_NAMES[save.road.village - 1] : "მოქმედება 1: საბჭოთა ბანაკი") : "მოქმედება 1: გზა ბანაკისკენ";
+const slotSaved = save => (save.chapter === 3 ? save.bunker : save.road)?.kit?.rescued || 0;
 function drawSlots(w, mid) {
   box(0, -400, w, 1520, "#08080c");
   text("აირჩიე ფაილი", mid, 80, 40);
@@ -2040,8 +2054,8 @@ function drawSlots(w, mid) {
     }
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(player.picture.normal, b.x + 62, b.y + 20, 46, 46 * 11 / 8);
-    text(!save.filmSeen ? "ომი" : save.chapter === 3 && bunkerSaveIsGood(save.bunker) ? "მოქმედება 2: ბუნკერი, დღე " + save.bunker.day : save.chapter >= 2 ? (roadIsGood(save.road) ? "მოქმედება 1: " + VILLAGE_NAMES[save.road.village - 1] : "მოქმედება 1: საბჭოთა ბანაკი") : "მოქმედება 1: გზა ბანაკისკენ", b.x + 130, b.y + 28, 23, "#fff", "left");
-    text("დრო " + playTime(save.seconds) + "      სიკვდილი " + save.deaths + "      გადარჩენილი " + ((save.chapter === 3 ? save.bunker : save.road)?.kit?.rescued || 0) + "      " + new Date(save.savedAt).toLocaleDateString("ka-GE"), b.x + 130, b.y + 56, 16, "#a5a5b0", "left");
+    text(slotWords(save), b.x + 130, b.y + 28, 23, "#fff", "left");
+    text("დრო " + playTime(save.seconds) + "      სიკვდილი " + save.deaths + "      გადარჩენილი " + slotSaved(save) + "      " + new Date(save.savedAt).toLocaleDateString("ka-GE"), b.x + 130, b.y + 56, 16, "#a5a5b0", "left");
     const found = ENDINGS.filter(name => save.endings.includes(name)).length;
     text("ფინალი " + found + " / " + ENDINGS.length, b.x + 130, b.y + 82, 16, YELLOW, "left");
     ENDINGS.forEach((name, k) => box(b.x + 260 + k * 20, b.y + 75, 13, 13, save.endings.includes(name) ? YELLOW : "#3a3842"));
@@ -2070,8 +2084,8 @@ function drawLoading(w, mid) {
 }
 
 const random01 = n => { const x = Math.sin(n * 127.1) * 43758.5; return x - Math.floor(x); };   // same n, same answer
-function drawIntro(w, mid) {
-  const t = introTime, [length, words, drawScene] = film[introPage];
+function drawFilmScene(w, mid) {
+  const t = introTime, drawScene = film[introPage][2];
   ctx.imageSmoothingEnabled = false;
   ctx.save();
   const big = (picture, x, y, size, flip = false) => {
@@ -2082,7 +2096,10 @@ function drawIntro(w, mid) {
   const step = (n, speed = 9) => Math.abs(Math.sin(t * speed + n)) * 9;
   drawScene(w, mid, t, big, step);
   ctx.restore();
-
+}
+function drawIntro(w, mid) {
+  const t = introTime, [length, words] = film[introPage];
+  drawFilmScene(w, mid);
   const fade = Math.max(1 - t / 0.7, 1 - (length - t) / 0.7, 0);
   box(0, -400, w, 1520, `rgba(0,0,0,${Math.min(1, fade)})`);
   box(0, -400, w, 480, "#000"); box(0, 590, w, 530, "#000");
@@ -2250,10 +2267,11 @@ function drawRoad(w, mid, t, big, step) {
 }
 
 const YELLOW = "#ffd166";
-let uiWidth = 1280;
+let uiWidth = 1280, smallest = 0;                        // smallest: text on a phone is never smaller than this
 const setFont = size => { ctx.font = `${size >= 50 ? "bold " : ""}${size}px "Segoe UI", "Noto Sans Georgian", "Helvetica Neue", "DejaVu Sans", sans-serif`; };
 // Text that is too wide gets smaller. "room" is how wide it may be: without it, up to the edge of the screen.
 function text(words, x, y, size, colour = "#fff", align = "center", room = Infinity) {
+  size = Math.max(size, smallest);
   room = Math.min(room, align === "left" ? uiWidth - x - 12 : align === "right" ? x - 12 : 2 * Math.min(x, uiWidth - x) - 24);
   setFont(size);
   const wide = ctx.measureText(words).width;
@@ -2263,6 +2281,7 @@ function text(words, x, y, size, colour = "#fff", align = "center", room = Infin
 
 // Long sentences go on two lines.
 function twoLines(words, x, y, size, colour = "#fff", align = "center", room = 1000) {
+  size = Math.max(size, smallest);
   room = Math.min(room, uiWidth - 40); setFont(size);
   const all = ctx.measureText(words).width;
   if (all <= room) return text(words, x, y, size, colour, align, room);
@@ -2271,9 +2290,29 @@ function twoLines(words, x, y, size, colour = "#fff", align = "center", room = 1
   text(first, x, y - size * 0.62, size, colour, align, room); text(parts.join(" "), x, y + size * 0.62, size, colour, align, room);
 }
 
-function drawUI(w) {       // here the screen is always 720 tall
+// Words that computers and phones both show
+const savedWords = () => chapter === 3 ? "შენახულია: ბუნკერი, დღე " + day + "." : chapter === 2 ? savedRoad ? "შენახულია: აქედან დაიწყებ: " + VILLAGE_NAMES[savedRoad.village - 1] + "." : "შენახულია: ბანაკიდან დაიწყებ." : "შენახულია: ბანაკის გზიდან დაიწყებ.";
+const questionsFor = s => chapter === 3 ? bunkerQuestions(s) : s.lena ? LENA_QUESTIONS : s.wounded ? WOUNDED_QUESTIONS : QUESTIONS;
+function goalWords() {
+  if (chapter === 3) return "დღე " + day + ":  " + currentJob()[1];
+  const nextVillage = villages.find(v => v.x - 8 > player.x);
+  const goal = chapter === 1 ? ["საბჭოთა ბანაკი: ", CAMP_X - 7] : nextVillage ? [nextVillage.name + ": ", nextVillage.x - 8] : car.driving || player.x > GATE_X ? ["ბუნკერი: ", BUNKER_X] : ["მანქანა: ", CAR_X];
+  return goal[0] + Math.max(0, Math.round(goal[1] - player.x)) + " მ აღმოსავლეთით";
+}
+function drawActCard(mid) {
+  const age = (performance.now() - actCard.start) / 1000;
+  if (age > 3.5) actCard = null;
+  else {
+    ctx.globalAlpha = Math.min(1, age * 2, 3.5 - age);
+    text(actCard.title, mid, 225, 60); text(actCard.words, mid, 285, 24, YELLOW);
+    ctx.globalAlpha = 1;
+  }
+}
+
+function drawUI(w) {       // here the screen is always 720 tall, and 480 on a phone
   const mid = w / 2;
-  uiWidth = w;
+  uiWidth = w; spots = [];
+  if (touch) { drawPhoneUI(w); return; }
   if (state === "slots") drawSlots(w, mid);
   else if (state === "loading") drawLoading(w, mid);
   else if (state === "title") {
@@ -2285,8 +2324,7 @@ function drawUI(w) {       // here the screen is always 720 tall
     text("ერთი უცნაური პასუხი შეიძლება შიში იყოს. ორი უკვე სხვა რამეა.", mid, 505, 20, "#ccd9e6");
     text("ითამაშე ყურსასმენებით. უსმინე წიკწიკს ქვიშის ქვეშ.", mid, 540, 20, "#ccd9e6");
     text("დასაწყებად დააკლიკე ან დააჭირე SPACE-ს", mid, 620, 26);
-    if (matchMedia("(hover: none) and (pointer: coarse)").matches) text("ამ თამაშს კლავიატურა სჭირდება. გახსენი კომპიუტერზე.", mid, 250, 24, "#ff6b5e");
-    text("ვერსია 19", mid, 695, 14, "#8a8a95");
+    text(VERSION, mid, 695, 14, "#8a8a95");
   } else if (state === "intro") {
     drawIntro(w, mid);
   } else if (state === "ended") {
@@ -2302,11 +2340,9 @@ function drawUI(w) {       // here the screen is always 720 tall
     box(20, 20, 244, 30, "rgba(8,8,13,0.8)"); box(22, 22, 240 * player.health / maxHealth(), 26, "#bf332e");
     text("სიცოცხლე " + player.health + " / " + maxHealth(), 30, 36, 18, "#fff", "left");
     if (chapter > 1) { drawKit(); if (chapter === 2) drawSaved(mid); }
-    const nextVillage = villages.find(v => v.x - 8 > player.x);
-    const goal = chapter === 1 ? ["საბჭოთა ბანაკი: ", CAMP_X - 7] : nextVillage ? [nextVillage.name + ": ", nextVillage.x - 8] : car.driving || player.x > GATE_X ? ["ბუნკერი: ", BUNKER_X] : ["მანქანა: ", CAR_X];
     if (chapter === 3 && fighting) drawBossBar(mid);
-    if (chapter === 3) { text("დღე " + day + ":  " + currentJob()[1], w - 20, 36, 20, YELLOW, "right", fighting ? mid - 215 : w - 300); text("ცოცხალია: " + survivors.length + " (უნდა დარჩეს " + mustLive() + ")      N  ბლოკნოტი", w - 20, 64, 16, "#ccd9e6", "right", fighting ? mid - 215 : w - 300); }
-    else text(goal[0] + Math.max(0, Math.round(goal[1] - player.x)) + " მ აღმოსავლეთით", w - 20, 36, 20, YELLOW, "right", mid - 145);
+    if (chapter === 3) { text(goalWords(), w - 20, 36, 20, YELLOW, "right", fighting ? mid - 215 : w - 300); text("ცოცხალია: " + survivors.length + " (უნდა დარჩეს " + mustLive() + ")      N  ბლოკნოტი", w - 20, 64, 16, "#ccd9e6", "right", fighting ? mid - 215 : w - 300); }
+    else text(goalWords(), w - 20, 36, 20, YELLOW, "right", mid - 145);
     }
   }
   if (state === "paused") {
@@ -2314,16 +2350,10 @@ function drawUI(w) {       // here the screen is always 720 tall
     text("პაუზა", mid, 250, 56);
     text("ESC  გაგრძელება", mid, 350, 24, YELLOW);
     text("Q  ფაილები", mid, 395, 24, YELLOW);
-    text(chapter === 3 ? "შენახულია: ბუნკერი, დღე " + day + "." : chapter === 2 ? savedRoad ? "შენახულია: აქედან დაიწყებ: " + VILLAGE_NAMES[savedRoad.village - 1] + "." : "შენახულია: ბანაკიდან დაიწყებ." : "შენახულია: ბანაკის გზიდან დაიწყებ.", mid, 465, 18, "#ccd9e6");
+    text(savedWords(), mid, 465, 18, "#ccd9e6");
   }
   if (actCard && state === "playing") {
-    const age = (performance.now() - actCard.start) / 1000;
-    if (age > 3.5) actCard = null;
-    else {
-      ctx.globalAlpha = Math.min(1, age * 2, 3.5 - age);
-      text(actCard.title, mid, 225, 60); text(actCard.words, mid, 285, 24, YELLOW);
-      ctx.globalAlpha = 1;
-    }
+    drawActCard(mid);
   }
   if (state === "playing") {
     const friend = friendUnderMouse();
@@ -2349,9 +2379,327 @@ function drawUI(w) {       // here the screen is always 720 tall
     box(left, 400, 860, 300, "rgba(8,8,13,0.92)");
     text(talkingTo.name, left + 30, 432, 22, YELLOW, "left");
     twoLines("„" + lastAnswer + "“", left + 30, 482, 23, "#fff", "left", 800);
-    (chapter === 3 ? bunkerQuestions(talkingTo) : talkingTo.lena ? LENA_QUESTIONS : talkingTo.wounded ? WOUNDED_QUESTIONS : QUESTIONS).forEach((q, i) => text((i + 1) + "   " + q, left + 30, 540 + i * 32, 20, "#ccd9e6", "left"));
+    questionsFor(talkingTo).forEach((q, i) => text((i + 1) + "   " + q, left + 30, 540 + i * 32, 20, "#ccd9e6", "left"));
     text(chapter === 3 ? (talkingTo.lena ? "" : mystery.suspects.includes(talkingTo.name) ? "T   აღარ არის ეჭვმიტანილი      " : "T   ეჭვმიტანილად მონიშვნა      ") + "Q   წასვლა" : talkingTo.following ? "T   დარჩეს შენთან      Q   გაუშვი (მერე სროლა შეგიძლია)" : talkingTo.wounded && !talkingTo.helped ? "T   დაეხმარე (დაკარგავ " + HELP_COST + " სიცოცხლეს)      Q   დატოვე (სროლა მაინც შეგიძლია)"
       : "T   ენდე      Q   წასვლა (სროლა მაინც შეგიძლია)", left + 30, 664, 20, YELLOW, "left", 800);
+  }
+}
+
+// ============================================================
+// PHONES. Your left thumb walks, your right thumb shoots. The buttons "press" the same keys as on a computer.
+// ============================================================
+const stick = { id: null, x: 0, y: 0, dx: 0, dy: 0 };             // where the left thumb started, and how far it moved (-1 to 1)
+const trigger = { id: null, x: 0, y: 0, aiming: false };          // the right thumb on the shoot button
+const finger = { id: null, x: 0, y: 0, lastY: 0, slid: false };   // a finger in a menu
+const STICK_SIZE = 62;
+let noteScroll = 0, spots = [];                                   // spots: the buttons on the screen right now
+
+// Menus are drawn on a sheet that is always equally tall. A phone has a smaller sheet, so everything on it looks bigger.
+function sheet() {
+  const tall = touch ? 480 : 720, scale = Math.min(innerHeight / tall, innerWidth / 900);
+  const extra = (innerHeight / scale - tall) / 2;                 // empty space above and below the sheet
+  return { tall, scale, extra, width: innerWidth / scale, bottom: tall + extra };
+}
+function onSheet(x, y) { const s = sheet(); return { x: x / s.scale, y: y / s.scale - s.extra, width: s.width }; }
+const sideways = () => touch && innerHeight > innerWidth;         // the phone is held upright: ask to turn it
+const unitsTall = () => touch && innerWidth / innerHeight > 1.6 ? 12.5 : 15;      // phones see a little less, but bigger
+
+// The keys or the joystick: which way do you want to go?
+function moveInput() {
+  let dx = 0, dy = 0;
+  if (keys.KeyW || keys.ArrowUp) dy--;
+  if (keys.KeyS || keys.ArrowDown) dy++;
+  if (keys.KeyA || keys.ArrowLeft) dx--;
+  if (keys.KeyD || keys.ArrowRight) dx++;
+  const length = Math.hypot(dx, dy);
+  return length ? { dx: dx / length, dy: dy / length } : { dx: stick.dx, dy: stick.dy };
+}
+// Slide the shoot button to aim yourself. Just hold it, and it aims at the closest enemy.
+function touchAim() {
+  if (trigger.aiming) return;
+  if (keys.KeyF && keyboardAim()) return;
+  if (stick.dx || stick.dy) player.aim = Math.atan2(stick.dy, stick.dx);
+}
+function letGo() { stick.id = trigger.id = finger.id = null; stick.dx = stick.dy = 0; trigger.aiming = false; keys.KeyF = false; }
+
+// What the round "do it" button does right now
+function actionWords() {
+  if (carInReach()) return "მანქანა";
+  if (chapter === 3 && fighting) return "";
+  if (chapter === 3 && jobFirst()) return { power: "ჩართვა", body: "ძებნა", bed: "ძილი" }[currentJob()[0]];
+  if (traderInReach()) return "ვაჭრობა";
+  if (survivorInReach()) return "საუბარი";
+  return friendInReach() && !enemiesNear() ? "საუბარი " : "";     // the space makes it grey: it is only a friend
+}
+function roundButtons() {
+  const s = sheet(), right = s.width, low = s.bottom, list = [{ code: "Escape", x: right - 38, y: 36 - s.extra, r: 24 }];
+  if (!car.driving || !lenaInCar()) list.push({ code: "KeyF", x: right - 92, y: low - 90, r: 60 });
+  if (chapter > 1 && kit.medkits) list.push({ code: "KeyH", x: right - 204, y: low - 172, r: 36 });
+  if (car.driving) return list;
+  const words = actionWords();
+  if (words) list.push({ code: "KeyE", x: right - 222, y: low - 64, r: 48, words });
+  if (kit.guns.length > 1) {
+    const next = kit.guns[(kit.guns.indexOf(kit.gun) + 1) % kit.guns.length];
+    list.push({ code: "Digit" + (GUN_ORDER.indexOf(next) + 1), x: right - 84, y: low - 208, r: 48, words: GUNS[kit.gun].name });
+  }
+  if (chapter === 3 && !fighting) list.push({ code: "KeyN", x: right - 84, y: low - 314, r: 48, words: "ბლოკნოტი" });
+  return list;
+}
+function drawRoundButtons() {
+  const s = sheet(), x = stick.id === null ? 112 : stick.x, y = stick.id === null ? s.bottom - 104 : stick.y;
+  ctx.globalAlpha = stick.id === null ? 0.45 : 0.8;
+  circle(x, y, STICK_SIZE + 8, "rgba(255,255,255,0.13)"); circle(x + stick.dx * STICK_SIZE, y + stick.dy * STICK_SIZE, 30, "rgba(255,255,255,0.5)");
+  ctx.globalAlpha = 1;
+  for (const b of roundButtons()) {
+    const held = b.code === "KeyF" && keys.KeyF;
+    circle(b.x, b.y, b.r, held ? "rgba(255,107,94,0.6)" : "rgba(8,8,13,0.6)");
+    ctx.strokeStyle = b.code === "KeyF" ? "#ff6b5e" : b.code === "KeyE" && !b.words.endsWith(" ") ? YELLOW : "rgba(255,255,255,0.45)";
+    ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, 7); ctx.stroke();
+    if (b.code === "KeyF") {                                      // a target
+      ctx.beginPath(); ctx.arc(b.x, b.y, 20, 0, 7);
+      for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { ctx.moveTo(b.x + i * 12, b.y + j * 12); ctx.lineTo(b.x + i * 30, b.y + j * 30); }
+      ctx.stroke();
+      if (trigger.aiming) circle(b.x + Math.cos(player.aim) * 44, b.y + Math.sin(player.aim) * 44, 9, "#fff");
+    } else if (b.code === "KeyH") {
+      box(b.x - 5, b.y - 22, 10, 28, "#ff5a4d"); box(b.x - 14, b.y - 13, 28, 10, "#ff5a4d"); text(String(kit.medkits), b.x, b.y + 20, 17);
+    } else if (b.code === "Escape") { box(b.x - 8, b.y - 9, 5, 18, "#fff"); box(b.x + 3, b.y - 9, 5, 18, "#fff"); }
+    else text(b.words.trim(), b.x, b.y, 18, b.code === "KeyE" && !b.words.endsWith(" ") ? YELLOW : "#fff", "center", b.r * 2 - 6);
+  }
+}
+
+// ---------- Fingers ----------
+addEventListener("touchstart", event => {
+  event.preventDefault(); touch = true;
+  for (const t of event.changedTouches) {
+    const p = onSheet(t.clientX, t.clientY);
+    if (state !== "playing" || sideways()) {
+      if (finger.id === null) Object.assign(finger, { id: t.identifier, x: t.clientX, y: t.clientY, lastY: t.clientY, slid: false });
+      continue;
+    }
+    const near = b => Math.hypot(p.x - b.x, p.y - b.y) - b.r, button = roundButtons().sort((a, b) => near(a) - near(b))[0];
+    if (near(button) < 12) {
+      if (button.code !== "KeyF") { press(button.code); continue; }
+      Object.assign(trigger, { id: t.identifier, x: p.x, y: p.y, aiming: false });
+      keys.KeyF = true;
+      if (!car.driving) { touchAim(); shoot(); }                  // a very quick tap also shoots
+    } else if (p.x < p.width / 2 && stick.id === null) Object.assign(stick, { id: t.identifier, x: p.x, y: p.y, dx: 0, dy: 0 });
+  }
+}, { passive: false });
+addEventListener("touchmove", event => {
+  event.preventDefault();
+  for (const t of event.changedTouches) {
+    const p = onSheet(t.clientX, t.clientY);
+    if (t.identifier === stick.id) {
+      const x = p.x - stick.x, y = p.y - stick.y, far = Math.hypot(x, y), push = far < 8 ? 0 : Math.min(1, far / STICK_SIZE * 1.3);
+      stick.dx = far ? x / far * push : 0; stick.dy = far ? y / far * push : 0;
+      if (far > STICK_SIZE * 1.4) { stick.x += x * (1 - STICK_SIZE * 1.4 / far); stick.y += y * (1 - STICK_SIZE * 1.4 / far); }     // the joystick follows your thumb
+    } else if (t.identifier === trigger.id) {
+      const x = p.x - trigger.x, y = p.y - trigger.y;
+      if (Math.hypot(x, y) > 26) { trigger.aiming = true; player.aim = Math.atan2(y, x); } else trigger.aiming = false;
+    } else if (t.identifier === finger.id) {
+      if (Math.hypot(t.clientX - finger.x, t.clientY - finger.y) > 12) finger.slid = true;
+      if (state === "notes" && finger.slid) noteScroll -= (t.clientY - finger.lastY) / sheet().scale;
+      finger.lastY = t.clientY;
+    }
+  }
+}, { passive: false });
+function fingerUp(event) {
+  event.preventDefault();
+  startAudio(); if (audio && audio.resume && audio.state !== "running") audio.resume();        // iPhones only allow sound from here
+  for (const t of event.changedTouches) {
+    if (t.identifier === stick.id) { stick.id = null; stick.dx = stick.dy = 0; }
+    else if (t.identifier === trigger.id) { trigger.id = null; trigger.aiming = false; keys.KeyF = false; }
+    else if (t.identifier === finger.id) {
+      finger.id = null;
+      if (finger.slid || event.type === "touchcancel") continue;
+      if (sideways() || state === "title") fillScreen();
+      if (sideways()) continue;
+      mouse.x = t.clientX; mouse.y = t.clientY; mouse.moved = false;
+      const m = mouseOnMenu(), spot = spots.find(s => inside(m, s));
+      if (spot) press(spot.code);
+      else if (state !== "playing" && !(state === "story" && lineTime < 0.8)) clickMenu();
+    }
+  }
+}
+addEventListener("touchend", fingerUp, { passive: false });
+addEventListener("touchcancel", fingerUp, { passive: false });
+// Android phones can use the whole screen and turn it. iPhones don't allow that, so nothing happens there.
+function fillScreen() {
+  const page = document.documentElement;
+  if (document.fullscreenElement || !page.requestFullscreen) return;
+  Promise.resolve(page.requestFullscreen({ navigationUI: "hide" })).then(() => screen.orientation.lock("landscape")).catch(() => {});
+}
+
+// ---------- Menus on a phone ----------
+function button(x, y, w, h, words, code, colour = "#fff", small = "") {
+  spots.push({ x, y, w, h, code });
+  box(x, y, w, h, "#34323c"); box(x, y, 4, h, colour === "#fff" ? "#77777f" : colour);
+  text(words, x + w / 2, y + (small ? h * 0.34 : h / 2), 20, colour, "center", w - 24);
+  if (small) text(small, x + w / 2, y + h * 0.74, 15, "#a5a5b0", "center", w - 24);
+}
+function drawTurnPhone(w, h) {
+  const unit = w / 400, t = performance.now() / 1000, turn = Math.min(1, Math.max(0, (t % 2.4) - 0.6) * 1.6) * Math.PI / 2;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); box(0, 0, w, h, "#08080c");
+  ctx.setTransform(unit, 0, 0, unit, 0, h / 2); uiWidth = 400; smallest = 0;
+  ctx.save(); ctx.translate(200, -70); ctx.rotate(-turn);
+  box(-34, -60, 68, 120, YELLOW); box(-28, -50, 56, 96, "#17161c"); circle(0, 53, 3.5, "#17161c"); ctx.restore();
+  text("დაატრიალე ტელეფონი", 200, 50, 26); text("არ ტრიალდება? ჩართე ავტომატური ბრუნვა.", 200, 92, 16, "#a5a5b0");
+}
+function drawPhoneSlots(w, mid) {
+  box(0, -400, w, 1520, "#08080c");
+  text("აირჩიე ფაილი", mid, 42, 30);
+  button(w - 130, 18, 112, 48, "უკან", "Escape");
+  for (let i = 0; i < SLOTS; i++) {
+    const b = slotBox(i, w), save = slots[i], left = b.x + 118;
+    box(b.x, b.y, b.w, b.h, "#22212a"); box(b.x, b.y, 5, b.h, save ? YELLOW : "#3a3842");
+    text(String(i + 1), b.x + 32, b.y + 46, 30, "#8a8a95");
+    if (!save) { text("ახალი თამაში", left, b.y + 46, 22, "#fff", "left"); text("ცარიელი ფაილი", left, b.y + 78, 16, "#a5a5b0", "left"); continue; }
+    ctx.imageSmoothingEnabled = false; ctx.drawImage(player.picture.normal, b.x + 56, b.y + 16, 44, 60);
+    text(slotWords(save), left, b.y + 30, 20, "#fff", "left", b.w - 130);
+    text("დრო " + playTime(save.seconds) + "     სიკვდილი " + save.deaths, left, b.y + 60, 16, "#a5a5b0", "left", b.w - 130);
+    text("გადარჩენილი " + slotSaved(save), left, b.y + 88, 16, "#a5a5b0", "left", b.w - 130);
+    text("ფინალი " + ENDINGS.filter(name => save.endings.includes(name)).length + " / " + ENDINGS.length, b.x + 24, b.y + 128, 16, YELLOW, "left", 110);
+    ENDINGS.forEach((name, k) => box(b.x + 142 + k * 22, b.y + 121, 14, 14, save.endings.includes(name) ? YELLOW : "#3a3842"));
+    const d = deleteBox(i, w), sure = deleting === i;
+    box(d.x, d.y, d.w, d.h, sure ? "#b3261d" : "#34323c"); text(sure ? "წავშალო?" : "წაშლა", d.x + d.w / 2, d.y + d.h / 2, 17, "#fff", "center", d.w - 12);
+  }
+  if (deleting !== null) text("ფაილი " + (deleting + 1) + " სამუდამოდ წაიშლება. თანახმა ხარ? კიდევ შეეხე წითელ ღილაკს.", mid, 456, 17, "#ff8a7e");
+  else if (!savesWork) text("ეს ფანჯარა შენახვას ბლოკავს, ამიტომ დახურვისას ფაილები გაქრება.", mid, 456, 17, "#ff8a7e");
+}
+function drawPhoneFilm(w, mid) {
+  const zoom = 0.8, t = introTime, [length, words] = film[introPage];
+  ctx.save(); ctx.translate(0, -64); ctx.scale(zoom, zoom);
+  uiWidth = w / zoom; smallest /= zoom; drawFilmScene(w / zoom, mid / zoom); uiWidth = w; smallest *= zoom;
+  ctx.restore();
+  box(0, -400, w, 1520, `rgba(0,0,0,${Math.min(1, Math.max(1 - t / 0.7, 1 - (length - t) / 0.7, 0))})`);
+  box(0, -400, w, 400, "#000"); box(0, 404, w, 500, "#000");
+  ctx.globalAlpha = Math.max(0, Math.min(1, t - 0.3, (length - t) * 2));
+  twoLines(words, mid, 441, 22);
+  ctx.globalAlpha = 1;
+  text("შეეხე: გამოტოვება", w - 16, 20, 14, "#a5a5b0", "right");
+}
+function drawPhoneShop(w, mid) {
+  box(0, -400, w, 1520, "rgba(8,8,13,0.93)");
+  const v = villageHere(), rows = shopRows();
+  text("მოვაჭრე: " + (v ? v.name : "გზა"), mid - 430, 30, 22, "#fff", "left", 400);
+  text("ფული: " + kit.money, mid + 130, 30, 22, YELLOW);
+  text(shopWords, mid, 70, 17, "#ccd9e6", "center", 860);
+  if (!rows[0].person) text("შენთან არავინ არის.", mid - 430, 110, 17, "#a5a5b0", "left");
+  for (const row of rows) {
+    const x = mid + row.x, colour = row.off ? "#77777f" : "#fff", half = row.y + row.h / 2;
+    box(x, row.y, row.w, row.h, "#26252e"); box(x, row.y, 4, row.h, row.off ? "#3a3842" : row.close ? "#77777f" : YELLOW);
+    if (row.close) text(row.name, x + row.w / 2, half, 19);
+    else if (row.item) {
+      text(row.name, x + 18, row.y + 23, 20, colour, "left", 320); text(row.words, x + 18, row.y + 50, 15, "#a5a5b0", "left", 350);
+      text(row.item.full() ? "გაქვს" : String(row.item.price), x + row.w - 16, half, 20, row.off ? "#77777f" : YELLOW, "right", 90);
+    } else { text(row.name, x + 18, half, 19, colour, "left", 150); text(row.words, x + row.w - 14, half, 16, row.off ? "#a5a5b0" : YELLOW, "right", 190); }
+  }
+}
+// The list of people scrolls between "top" and "bottom".
+const noteList = () => ({ top: 66 + (Math.min(4, Math.max(1, mystery.clues.length)) + (noteMode === "night" ? 0 : 1)) * 25, bottom: noteMode === "night" ? 424 : 476 });
+function drawPhoneNotes(w, mid) {
+  const night = noteMode === "night", { top, bottom } = noteList();
+  const lines = Math.ceil(Math.min(26, survivors.length) / 2), most = Math.max(0, lines * 56 - 5 - (bottom - top));
+  noteScroll = Math.max(0, Math.min(most, noteScroll));
+  box(0, -400, w, 1520, night ? "rgba(5,5,12,0.96)" : "rgba(8,8,13,0.94)");
+  text(night ? "ღამე " + day + ": ვის მოკლავ?" : "ბლოკნოტი, დღე " + day, mid - 430, 32, 23, night ? "#ff6b5e" : "#fff", "left", 300);
+  text("ცოცხალია: " + survivors.length + (mystery.dead.length ? "     დაიღუპა: " + mystery.dead.slice(-4).join(", ") : ""), mid + 280, 32, 16, "#a5a5b0", "right", 400);
+  const clues = mystery.clues.slice(-4);
+  if (!clues.length) text(noClueWords(), mid - 430, 76, 17, "#ccd9e6", "left", 860);
+  clues.forEach((clue, i) => text("\u2022 " + clue, mid - 430, 76 + i * 25, 17, YELLOW, "left", 860));
+  if (night) button(mid + 300, 8, 130, 46, "ჯერ არა", "Escape");
+  else text("შეეხე ადამიანს, რომ წითლად მონიშნო. სიის გადასაადგილებლად გაასრიალე.", mid - 430, top - 14, 15, "#a5a5b0", "left", 860);
+  const rows = noteRows();
+  ctx.save(); ctx.beginPath(); ctx.rect(0, top, w, bottom - top); ctx.clip();
+  rows.forEach((row, i) => {
+    if (row.nobody || row.y > bottom || row.y + row.h < top) return;
+    const x = mid + row.x, p = row.person, sure = night && noteSure && i === notePick, [know, colour] = whatWeKnow(p), marked = mystery.suspects.includes(p.name);
+    box(x, row.y, row.w, row.h, sure ? "#8a231c" : "#22212a"); box(x, row.y, 4, row.h, marked ? "#ff6b5e" : "#3a3842");
+    ctx.imageSmoothingEnabled = false; ctx.drawImage(p.picture.normal, x + 11, row.y + 6, 28, 39);
+    if (sure) { text("მოვკლა " + p.name + "? კიდევ შეეხე.", x + 50, row.y + 26, 19, "#fff", "left", 360); return; }
+    text(p.name, x + 50, row.y + (know ? 15 : 26), 19, marked ? "#ff6b5e" : "#fff", "left", 155);
+    if (know) text(know, x + 50, row.y + 38, 15, colour, "left", 160);
+    if (p.lena) text("შენი მეგობარი", x + 218, row.y + 26, 15, "#ccd9e6", "left", 195);
+    else { text("თმა: " + hairOf(p)[0], x + 218, row.y + 15, 15, "#ccd9e6", "left", 197); text("ქურთუკი: " + coatOf(p)[0], x + 218, row.y + 37, 15, "#ccd9e6", "left", 197); }
+  });
+  ctx.restore();
+  if (most) { const size = (bottom - top) ** 2 / (most + bottom - top); box(mid + 435, top, 5, bottom - top, "#22212a"); box(mid + 435, top + (bottom - top - size) * noteScroll / most, 5, size, "#a5a5b0"); }
+  const close = rows[rows.length - 1];
+  box(mid + close.x, close.y, close.w, close.h, "#34323c"); text(night ? "ამაღამ არავის მოვკლავ" : "დახურვა", mid + close.x + close.w / 2, close.y + close.h / 2, 19);
+}
+function drawPhoneTalk(w, mid) {
+  const person = talkingTo, left = mid - 440;
+  box(left, 128, 880, 346, "rgba(8,8,13,0.94)");
+  text(person.name, left + 22, 156, 22, YELLOW, "left");
+  twoLines("„" + lastAnswer + "“", left + 22, 200, 22, "#fff", "left", 836);
+  questionsFor(person).forEach((q, i) => button(left + 18, 244 + i * 75, 500, 66, q, "Digit" + (i + 1)));
+  const shootable = "სროლა მაინც შეგიძლია", x = left + 534;
+  if (chapter === 3) {
+    if (!person.lena) { const marked = mystery.suspects.includes(person.name); button(x, 244, 328, 66, marked ? "აღარ არის ეჭვმიტანილი" : "ეჭვმიტანილია", "KeyT", "#ff6b5e"); }
+    button(x, 394, 328, 66, "წასვლა", "KeyQ");
+  } else if (person.following) { button(x, 244, 328, 66, "დარჩეს ჩემთან", "KeyT", YELLOW); button(x, 394, 328, 66, "გაუშვი", "KeyQ", "#fff", "მერე სროლა შეგიძლია"); }
+  else if (person.wounded && !person.helped) { button(x, 244, 328, 66, "დაეხმარე", "KeyT", YELLOW, "დაკარგავ " + HELP_COST + " სიცოცხლეს"); button(x, 394, 328, 66, "დატოვე", "KeyQ", "#fff", shootable); }
+  else { button(x, 244, 328, 66, "ენდე", "KeyT", YELLOW); button(x, 394, 328, 66, "წასვლა", "KeyQ", "#fff", shootable); }
+}
+function messageBox(mid, y) {                                     // a soft dark box, so you can read it over anything
+  const long = message.length > 52; setFont(Math.max(long ? 20 : 23, smallest));
+  const wide = Math.min(890, ctx.measureText(message).width + 36), two = ctx.measureText(message).width > 860;
+  box(mid - wide / 2, y - (two ? 30 : 19), wide, two ? 60 : 38, "rgba(8,8,13,0.55)");
+}
+function drawPhoneUI(w) {
+  const mid = w / 2;
+  if (state === "slots") drawPhoneSlots(w, mid);
+  else if (state === "loading") { ctx.save(); ctx.translate(0, -140); drawLoading(w, mid); ctx.restore(); }
+  else if (state === "title") {
+    box(0, -400, w, 1520, "rgba(8,8,13,0.8)");
+    text("მკვდარი სიგნალი", mid, 84, 58);
+    text("ომი დასრულდა. რობოტები არ გაჩერებულან.", mid, 148, 21);
+    text("მარცხენა ცერით იარე, მარჯვენათი ისროლე.", mid, 206, 20, YELLOW);
+    text("სროლის ღილაკი თვითონ უმიზნებს. სხვაგან სასროლად გაასრიალე.", mid, 238, 18, YELLOW);
+    text("ერთი უცნაური პასუხი შეიძლება შიში იყოს. ორი უკვე სხვა რამეა.", mid, 284, 18, "#ccd9e6");
+    text("ითამაშე ყურსასმენებით. უსმინე წიკწიკს ქვიშის ქვეშ.", mid, 314, 18, "#ccd9e6");
+    text("დასაწყებად შეეხე ეკრანს", mid, 384, 27);
+    text(VERSION, mid, 456, 14, "#8a8a95");
+  } else if (state === "intro") drawPhoneFilm(w, mid);
+  else if (state === "ended") {
+    box(0, -400, w, 1520, "rgba(8,8,13,0.88)");
+    if (ENDINGS.includes(endTitle)) text("ფინალი " + (ENDINGS.indexOf(endTitle) + 1) + " / " + ENDINGS.length, mid, 28, 17, "#a5a5b0");
+    text(ENDING_NAMES[endTitle], mid, 76, 50);
+    endText.forEach((line, i) => text(line, mid, 136 + i * 31, 20));
+    if (chapter > 1) text("გადარჩენილი ადამიანები: " + endSaved, mid, 320, 23, YELLOW);
+    const died = endTitle === "YOU DIED";
+    button(mid - 340, 362, 330, 76, died && chapter === 3 ? (fighting ? "ისევ იბრძოლე" : "ეს დღე თავიდან") : died && chapter === 2 ? "თავიდან სცადე" : "თავიდან ითამაშე", "KeyR", YELLOW,
+      died && chapter === 2 ? (savedRoad ? VILLAGE_NAMES[savedRoad.village - 1] : "ბანაკიდან") : "");
+    button(mid + 10, 362, 330, 76, "ფაილები", "Escape");
+  } else if (state === "shop") drawPhoneShop(w, mid);
+  else if (state === "notes") drawPhoneNotes(w, mid);
+  else if (state === "story") {
+    const [who, words] = lines[lineNumber];
+    box(0, -400, w, 432, "#000"); box(0, 396, w, 500, "#000");
+    if (who) text(who, mid, 413, 18, who === "შენ" ? "#9fd39f" : YELLOW);
+    twoLines(words, mid, 449, 21);
+  } else {                                                        // playing, talking or paused
+    const top = -sheet().extra;                                   // tablets are taller: use the real top of the screen
+    ctx.save(); ctx.translate(0, top);
+    box(14, 14, 224, 30, "rgba(8,8,13,0.8)"); box(16, 16, 220 * player.health / maxHealth(), 26, "#bf332e");
+    text("სიცოცხლე " + player.health + " / " + maxHealth(), 24, 30, 17, "#fff", "left", 206);
+    if (chapter > 1) text("ფული " + kit.money, 16, 62, 17, YELLOW, "left");
+    if (chapter === 2) drawSaved(mid);
+    if (chapter === 3 && fighting) drawBossBar(mid);
+    const room = chapter === 3 && !fighting ? w - 340 : mid - (fighting ? 260 : 190);
+    text(goalWords(), w - 76, 28, 18, YELLOW, "right", room);
+    if (chapter === 3) text("ცოცხალია: " + survivors.length + " (უნდა დარჩეს " + mustLive() + ")", w - 76, 54, 16, "#ccd9e6", "right", room);
+    if (state === "playing" && time < messageUntil) messageBox(mid, chapter === 2 ? 128 : 112);
+    if (state === "playing" && time < messageUntil) twoLines(message, mid, chapter === 2 ? 128 : 112, message.length > 52 ? 20 : 23, "#fff", "center", 860);
+    ctx.restore();
+    if (actCard && state === "playing") { ctx.save(); ctx.translate(0, -35); drawActCard(mid); ctx.restore(); }
+    if (state === "playing") drawRoundButtons();
+    if (state === "talking") drawPhoneTalk(w, mid);
+    if (state === "paused") {
+      box(0, -400, w, 1520, "rgba(8,8,13,0.8)");
+      text("პაუზა", mid, 66, 50); text(savedWords(), mid, 122, 17, "#ccd9e6");
+      button(mid - 200, 164, 400, 78, "გაგრძელება", "Escape", YELLOW); button(mid - 200, 254, 400, 78, "ფაილები", "KeyQ"); button(mid - 200, 344, 400, 78, muted ? "ხმა: გამორთულია" : "ხმა: ჩართულია", "KeyM");
+    }
   }
 }
 
@@ -2360,9 +2708,10 @@ let before = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - before) / 1000);
   before = now;
-  const sharp = devicePixelRatio || 1;
+  const sharp = Math.min(devicePixelRatio || 1, touch ? 2 : 4);
   const w = Math.round(innerWidth * sharp), h = Math.round(innerHeight * sharp);
-  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; canvas.style.width = innerWidth + "px"; canvas.style.height = innerHeight + "px"; }
+  if (sideways()) { letGo(); drawTurnPhone(w, h); requestAnimationFrame(frame); return; }       // the game waits
 
   if (state === "playing") { aimAndShoot(); chapter === 3 ? updateBunker(dt) : update(dt); if (slotNumber !== null) slots[slotNumber].seconds += dt; }
   else mouse.held = false;
@@ -2375,8 +2724,8 @@ function frame(now) {
   let target = state === "story" && focus ? focus : car.driving ? { x: car.x + 4, y: car.y } : player;
   updateEngine();
   if (chapter === 3) {                                      // stop at the walls of the bunker
-    const half = 7.5 * w / h, inMap = (v, size, edge) => edge * 2 > size + 1 ? size / 2 : Math.max(edge - 0.5, Math.min(size + 0.5 - edge, v));
-    target = { x: inMap(target.x, BUNKER_W, half), y: inMap(target.y, BUNKER_H, 7.5) };
+    const high = unitsTall() / 2, half = high * w / h, inMap = (v, size, edge) => edge * 2 > size + 1 ? size / 2 : Math.max(edge - 0.5, Math.min(size + 0.5 - edge, v));
+    target = { x: inMap(target.x, BUNKER_W, half), y: inMap(target.y, BUNKER_H, high) };
   }
   const glide = state === "story" ? 1 - Math.exp(-3.5 * dt) : 1 - Math.exp(-14 * dt);
   view.x += (target.x - view.x) * glide; view.y += (target.y - view.y) * glide;
@@ -2384,9 +2733,10 @@ function frame(now) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   chapter === 3 ? drawBunkerWorld(w, h) : drawWorld(w, h);
   // Shrink the text on narrow windows so that it still fits.
-  const scale = Math.min(h / 720, w / 900);
-  ctx.setTransform(scale, 0, 0, scale, 0, (h - 720 * scale) / 2);
-  drawUI(w / scale);
+  const page = sheet(), scale = page.scale * sharp;
+  smallest = touch ? 11.5 / page.scale : 0;
+  ctx.setTransform(scale, 0, 0, scale, 0, page.extra * scale);
+  drawUI(page.width);
   requestAnimationFrame(frame);
 }
 buildWorld();
