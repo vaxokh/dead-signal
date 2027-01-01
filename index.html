@@ -27,7 +27,7 @@ const ROCK_COUNT = 255, BULLET_SPEED = 18;
 
 // ---------- Dialogue: add your own lines here ----------
 let touch = matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 0 && /Android|iPhone|iPad|Mobile/.test(navigator.userAgent);      // true on a phone. A key or a mouse turns it off, a finger turns it on.
-const VERSION = "ვერსია 24";
+const VERSION = "ვერსია 25";
 
 const QUESTIONS = ["საიდან მოხვედი?", "ბოლოს როდის ჭამე?", "ყველაზე მეტად რა გენატრება?"];
 const NORMAL = [
@@ -161,9 +161,6 @@ function makeAnswers(isRobot, normal = NORMAL, strange = STRANGE) {
 // ---------- Pixel art: each letter is one pixel ----------
 const PERSON = ["..hhhh..", ".hhhhhh.", ".hssssh.", ".sesses.", "..ssss..", ".cccccc.",
                 "cccccccc", "scccccc.", ".cccccc.", ".bb..bb.", ".bb..bb."];
-const ROBOT = ["..mmmm..", ".mmmmmm.", ".mddddm.", ".mrddrm.", "..mmmm..", "m.dmmd.m",
-               "mmmddmmm", "m.mmmm.m", "r.dmmd.r", ".dd..dd.", ".mm..mm."];
-const CLAW = ["m..mm..m", "mm.mm.mm", ".mmddmm.", "mmdrrdmm", ".mmddmm.", "mm.mm.mm", "m......m"];
 
 function makePicture(map, coat, hair) {
   const colours = { c: coat, h: hair, s: "#deae87", e: "#292426", b: "#292426", m: "#9ea8b3", d: "#454d57", r: "#ff2e1f", t: "#9c6b3c", w: "#e8e4da" };
@@ -183,27 +180,129 @@ const SOLDIER = ["..hhhh..", ".hhrrhh.", ".hhhhhh.", ".sesses.", "..ssss..", ".c
                  "cccccccc", "scccccc.", ".cccccc.", ".bb..bb.", ".bb..bb."];
 const WOUNDED = ["..hhhh..", ".hwwwwh.", ".hhhhhh.", ".sesses.", "..ssss..", ".cccccc.",
                  "cccccccc", "scccccc.", ".cccccc.", ".bb..ww.", ".bb..rw."];
-const WOUNDED_ROBOT = ["..hhhh..", ".hwwwwh.", ".mddddm.", ".mrddrm.", "..mddm..", "..cmmc..",
-                       "mmcddcmr", "m.cmmm..", "r.dmmd..", ".dd..mm.", ".mm..r.."];
 const OLD = ["..hhhh..", ".hhhhhh.", ".hssssh.", ".sesses.", ".hhhhhh.", ".chhhhc.",
              "ccchhccc", "scccccc.", ".cccccc.", ".bb..bb.", ".bb..bb."];
-// The third kind: half a face is still human
-const THIRD = ["..hhhm..", ".hhhmmm.", ".hssmdm.", ".sesmrm.", "..ssmm..", ".cccmcd.", "ccccmdcm", "scccmmcm", ".ccccddr", ".bb..mm.", ".bb..mm."];
 const CHILD = [".hhhh...", "hhhhhh..", "hssssh..", "sesses..", ".ssss...", "cccctttt", "ccccetet", "sccctttt", ".bb..tt.", ".bb....."];
 const BEAR = ["t...t", "ttttt", "tetet", "ttttt", ".ttt."];
-const MONSTER = ["...mmmmmm...", "..mmmmmmmm..", "..mrrmmrrm..", "..mrrmmrrm..", "..mddddddm..", "...dmdmdm...",
-                 "mm..mmmm..mm", "mmmmmddmmmmm", "m.mmddddmm.m", "m..mmddmm..m", "r..mmmmmm..r", "r.r.mmmm.r.r",
-                 "...dd..dd...", "..mm....mm..", "..mm....mm.."];
-// Stronger claws look worse. c is the body, h is the dark middle, w is teeth.
-const CLAW2 = ["c........c", "cc.cccc.cc", ".cchhhhcc.", ".chrhhrhc.", "cchhhhhhcc", "c.chwwhc.c", "cc.cccc.cc", ".c.c..c.c.", "c..c..c..c"];
-const CLAW3 = ["c..........c", "cc........cc", ".cc.cccc.cc.", "..cchhhhcc..", "c.chrhhrhc.c", "cccrrhhrrccc", "..chhhhhhc..", "c.chwhwhwc.c",
-               "ccc.wcwc.ccc", "c..cc..cc..c", "r..r....r..r"];
-const robotPicture = makePicture(ROBOT), clawPicture = makePicture(CLAW);
-const clawPictures = [clawPicture, clawPicture, makePicture(CLAW2, "#8b8790", "#3c3238"), makePicture(CLAW2, "#7d5a5c", "#2b1a1e"),
-                      makePicture(CLAW3, "#6b3038", "#1f1014"), makePicture(CLAW3, "#57222b", "#16090d")];
 const childPicture = makePicture(CHILD, "#5b6f86", "#6b4a2b"), bearPicture = makePicture(BEAR);
-const soldierPicture = makePicture(SOLDIER, "#6e6040", "#55492f"), monsterPicture = makePicture(MONSTER);
-const woundedPicture = makePicture(WOUNDED, "#6e6040", "#55492f"), woundedRobotPicture = makePicture(WOUNDED_ROBOT, "#6e6040", "#55492f");
+const soldierPicture = makePicture(SOLDIER, "#6e6040", "#55492f");
+const woundedPicture = makePicture(WOUNDED, "#6e6040", "#55492f");
+
+// ---------- Robots: drawn with smaller pixels, a dark outline and moving parts ----------
+// Half a metal skeleton. The other half is its mirror. m/l/d/k is metal from light to black, r is red light, w is teeth.
+const SKELETON = ["..........", ".......ddd", "......mmll", ".....mmlll", "....dmmlll", "....dmmmml", "....dkkkmm", "....mkrrkm", "....mkrrkd", "....dmkkmk",
+                  ".....dmmmd", ".....kwkwk", "......wkwk", "..ml..dddd", ".mllmdmkkm", ".mlmmmlmmm", "mmd.dkkkkk", "ml..mlmmmm", "md..dkkkkr", "ml...mlmmr",
+                  "dm....dkkk", "mlm..dmmmd", "m.m..ml...", "r.r..dm...", "r.r.dmm...", ".........."];
+// The monster that was a boy: a huge chest with a fire inside, and blades for hands. c is what is left of his shirt, h is his hair.
+const GIANT = ["............hhh..", "..........dhhhhmm", ".........dmhhmlll", ".........dmmmllll", ".........dmkkkmll", ".........mkrrrkml", ".........mkrrrkmd", ".........dmkkkmmk",
+               ".........dmmrkmmm", "....dm....dmkmmmd", "..d.mld...kwkwkwk", "..mdmlmd...kwkwkw", "..mmlllmcccdkkkkk", "...mllllmcccccmmm", "..dmlmmmmccccmkkk", "..mmmddmmcccmlmrr",
+               ".mmld..dmmcmlkrrr", ".mlm....dmmmlkroo", ".mld....dmkmlkroo", "dmm.....dmmmlkrrr", "mld......dmkmlmrr", "mm.......dmmmmkkk", "mld.......dmkmlmm", "dmm........dmmmkk",
+               ".mld......ddkmmmm", ".dmm.....dmmlmddd", "mmllm....mmllmd..", "ml.mlm...mlmd....", "l..l.l...mmd.....", "l..l..l.dmlm.....", "r..r..r.mllmd....", ".r..r...dddddd..."];
+const METAL = { m: "#8b95a3", l: "#c9d3dd", d: "#4b5462", k: "#14131a", r: "#ff2e1f", o: "#ffb03a", w: "#ece6d6" };
+
+// Pixels is a list of rows, and each pixel is a colour or nothing. This makes the normal and the red (hit) picture.
+function finishPicture(pixels, more = {}) {
+  const high = pixels.length, wide = pixels[0].length, normal = document.createElement("canvas"), red = document.createElement("canvas");
+  for (const canvas of [normal, red]) {
+    canvas.width = wide; canvas.height = high;
+    const g = canvas.getContext("2d");
+    for (let y = 0; y < high; y++) for (let x = 0; x < wide; x++) {
+      const full = pixels[y][x], edge = !full && [[0, 1], [1, 0], [0, -1], [-1, 0]].some(([a, b]) => pixels[y + b]?.[x + a]);
+      if (!full && !edge) continue;
+      g.fillStyle = full ? (canvas === red ? "#ff5a48" : full) : canvas === red ? "#7a1410" : "#0c0b10"; g.fillRect(x, y, 1, 1);
+    }
+  }
+  return { normal, red, ...more };
+}
+const mirror = half => half.map(row => row + [...row].reverse().join(""));
+const emptyPixels = (wide, high) => Array.from({ length: high }, () => Array(wide).fill(null));
+
+// A person (or soldier, or child) whose skin tears open. cover says how much of the skin is still there, from 0 to 1.
+function tornPicture(map, coat = "#6e6040", hair = "#55492f", cover = 0.5) {
+  const skin = { c: coat, h: hair, s: "#deae87", e: "#292426", b: "#292426", w: "#e8e4da", r: "#b3261d", t: "#9c6b3c" };
+  const frames = [0, 1].map(frame => {
+    const pixels = mirror(SKELETON).map(row => [...row].map(letter => METAL[letter] || null));
+    for (let y = 0; y < 22; y++) for (let x = 0; x < 16; x++) {
+      const letter = map[(y >> 1) - 11 + map.length]?.[x >> 1]; if (!letter || letter === ".") continue;
+      const tear = cover * 16 + Math.sin(y * 1.3) * 1.6 + Math.sin(y * 2.9) * 1.1;             // a ragged edge from top to bottom
+      if (x > tear) continue;
+      pixels[y + 2][x + 2] = x > tear - 1 ? "#7a1f18" : skin[letter];                          // a red edge where it tears
+    }
+    if (frame) for (let y = 21; y < 25; y++) for (let x = 0; x < 20; x++) if (x < 3 || x > 16) pixels[y][x] = pixels[y + 1]?.[x] || null;      // its claws open and close
+    return finishPicture(pixels);
+  });
+  return { ...frames[0], frames, speed: 220, scale: 1.25, under: 2, eyes: [[0.19, -0.31]].concat(cover < 0.3 ? [[-0.19, -0.31]] : []) };
+}
+
+// The third kind. Every part of the fight it loses more skin, and more legs come out of its back.
+function thirdPicture(coat, hair, part = 1) {
+  const torn = tornPicture(PERSON, coat, hair, [0, 0.62, 0.42, 0.16][part]);
+  const frames = [0, 1, 2, 3].map(frame => {
+    const wide = 44, high = 40, limbs = emptyPixels(wide, high), middle = wide / 2;
+    for (const side of part === 1 ? [1] : [-1, 1]) for (let i = 0; i < part; i++) {
+      const wave = Math.sin(frame / 4 * Math.PI * 2 + i * 2 + side) * 1.6, x = middle + side * 4, y = 19 + i;
+      const kneeX = middle + side * (12 + i * 2), kneeY = 7 + i * 7 + wave, footX = middle + side * (19 - i), footY = 19 + i * 7 - wave;
+      pixelLine(limbs, x, y, kneeX, kneeY, METAL.d, 2); pixelLine(limbs, kneeX, kneeY, footX, footY, METAL.m, 2); pixelLine(limbs, footX, footY - 3, footX + side, footY + 2, part === 3 ? METAL.r : METAL.l, 1);
+    }
+    const body = torn.frames[frame >> 1].normal.getContext("2d").getImageData(0, 0, 20, 26).data;
+    for (let y = 0; y < 26; y++) for (let x = 0; x < 20; x++) { const k = (y * 20 + x) * 4; if (body[k + 3] && body[k + 2] !== 16) limbs[y + 7][x + 12] = `rgb(${body[k]},${body[k + 1]},${body[k + 2]})`; }
+    return finishPicture(limbs);
+  });
+  return { ...frames[0], frames, speed: 130, scale: 44 / 16, under: 9, eyes: torn.eyes };
+}
+function pixelLine(pixels, x1, y1, x2, y2, colour, thick = 1) {
+  const steps = Math.ceil(Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1), 1));
+  for (let i = 0; i <= steps; i++) for (let k = 0; k < thick; k++) {
+    const x = Math.round(x1 + (x2 - x1) * i / steps) + k, y = Math.round(y1 + (y2 - y1) * i / steps);
+    if (pixels[y] && x >= 0 && x < pixels[0].length) pixels[y][x] = colour;
+  }
+}
+
+// The claws: a ball of metal on sharp legs. Higher levels have more legs, more eyes, teeth, and blades in front.
+const CLAW_LOOKS = [
+  { legs: 2, body: 4, shell: ["#aab4c0", "#7b8592", "#454d59"] }, { legs: 3, body: 4.4, shell: ["#a9b0b8", "#767d88", "#414852"], spikes: 1 },
+  { legs: 3, body: 5, shell: ["#b39a86", "#80695c", "#443733"], spikes: 2, teeth: true }, { legs: 3, body: 5.6, shell: ["#a8736a", "#74474a", "#3b2328"], spikes: 3, teeth: true, blades: true },
+  { legs: 4, body: 6.2, shell: ["#a04a50", "#6b3038", "#33151c"], spikes: 3, teeth: true, blades: true, extra: true }, { legs: 4, body: 6.6, shell: ["#8c2f3a", "#531f29", "#260d14"], spikes: 4, teeth: true, blades: true, extra: true }
+];
+const clawPictures = CLAW_LOOKS.map((look, level) => {
+  const size = 22 + level * 3 - (level ? 0 : 1), high = size - 2, cx = size / 2 - 0.5, cy = high * 0.48, { body, legs } = look, [light, mid, dark] = look.shell;
+  const frames = [0, 1, 2, 3].map(frame => {
+    const p = emptyPixels(size, high), turn = frame / 4 * Math.PI * 2;
+    for (const side of [-1, 1]) for (let i = 0; i < legs; i++) {
+      const part = i - (legs - 1) / 2, step = turn + i * Math.PI + (side > 0 ? Math.PI / 2 : 0), lift = Math.max(0, Math.sin(step)) * 2, swing = Math.cos(step) * 1.4;
+      const hipX = cx + side * body * 0.7, hipY = cy + part * 2, kneeX = cx + side * (body + 2.6 - Math.abs(part) * 0.7), kneeY = cy + part * 3.4 - 4 - lift;
+      const footX = cx + side * (size / 2 - 1.5 - Math.abs(part) * 1.2), footY = cy + part * 3.8 + 4.5 + swing - lift;
+      pixelLine(p, hipX, hipY, kneeX, kneeY, dark, 2); pixelLine(p, kneeX, kneeY, footX, footY, mid); pixelLine(p, (kneeX + footX) / 2, (kneeY + footY) / 2, footX, footY, light);
+      pixelLine(p, footX, footY, footX, footY + 1, level >= 4 ? "#ff2e1f" : "#e6ebf0");
+    }
+    for (let i = 0; i < (look.spikes || 0); i++) { const x = cx + (i - (look.spikes - 1) / 2) * 3; pixelLine(p, x, cy - body + 1, x, cy - body - 1.5 - (i % 2), light); }
+    for (let y = 0; y < high; y++) for (let x = 0; x < size; x++) {                                                     // the round shell, with light from the top left
+      const dx = (x - cx) / body, dy = (y - cy) / (body * 0.88); if (dx * dx + dy * dy > 1) continue;
+      const shade = dx * 0.6 + dy; p[y][x] = shade < -0.5 ? light : shade < 0.35 ? mid : dark;
+    }
+    const face = cy + (look.teeth ? -0.5 : 0.4), plot = (x, y, colour) => { const q = p[Math.round(y)]; if (q) q[Math.round(x)] = colour; };
+    for (let x = -Math.round(body * 0.75); x <= body * 0.75; x++) for (let y = -1; y <= 1; y++) plot(cx + x, face + y, "#17141b");     // the dark slit with its eyes
+    const eye = level === 0 ? [0] : [-body * 0.42, body * 0.42];
+    for (const x of eye) { plot(cx + x, face, "#ff3b22"); plot(cx + x + (x < 0 ? 1 : -1) * (level ? 1 : 0), face, "#ff3b22"); plot(cx + x, face - 1, "#ff8a5c"); }
+    if (look.extra) for (const x of [-1, 1]) plot(cx + x * body * 0.2, face - 2, "#ff3b22");
+    if (look.teeth) for (let x = -Math.round(body * 0.6); x <= body * 0.6; x++) { plot(cx + x, face + 2 + (frame % 2), x % 2 ? "#ece6d6" : "#17141b"); plot(cx + x, face + 3 + (frame % 2), x % 2 ? "#17141b" : "#ece6d6"); }
+    if (look.blades) for (const side of [-1, 1]) { const open = frame % 2 ? 1.5 : 0; pixelLine(p, cx + side * body * 0.8, cy + 2, cx + side * (body + 1 + open), cy + body + 1, mid, 2); pixelLine(p, cx + side * (body + 1 + open), cy + body + 1, cx + side * (1.5 + open), cy + body + 4, "#e6ebf0"); }
+    return finishPicture(p);
+  });
+  return { ...frames[0], frames, speed: 90 - level * 5, scale: 1.45, under: 1,
+    eyes: (level ? [-1, 1] : []).map(side => [side * body * 0.42 / size * 1.45, (cy + (look.teeth ? -0.5 : 0.4) - high / 2 + 0.5) / size * 1.45]) };
+});
+const clawPicture = clawPictures[0];
+// Which picture to show now. Robots have more than one, so they move.
+const nowPicture = (picture, seed = 0) => picture.frames ? picture.frames[Math.floor(performance.now() / picture.speed + seed) % picture.frames.length] : picture;
+const robotPicture = tornPicture(CHILD, "#5b6f86", "#6b4a2b", 0.45), woundedRobotPicture = tornPicture(WOUNDED, "#6e6040", "#55492f", 0.5);
+const monsterPicture = (() => {
+  const colours = { ...METAL, c: "#5b6f86", h: "#6b4a2b" };
+  const frames = [0, 1].map(frame => finishPicture(mirror(GIANT).map((row, y) => [...row].map((letter, x) => letter === "." ? null
+    : letter === "c" && x > 17 && (x + y) % 3 ? METAL.d : letter === "h" && x > 18 ? METAL.m : letter === "o" && frame ? "#ffe08a" : letter === "r" && frame && y > 13 && y < 22 ? "#d4200f" : colours[letter]))));
+  return { ...frames[0], frames, speed: 160, scale: 1.25, under: 0, eyes: [[-0.165, -0.37], [0.165, -0.37]] };
+})();
+
 
 // ---------- Sound: everything is made with code, no sound files ----------
 const VOLUME = 0.6;            // 0 is silent, 1 is loud
@@ -435,6 +534,7 @@ function buildWorld(startChapter = 1, road = null) {
     if (nearSurvivor(claw, 3)) claw.y = claw.y > 0 ? -9 : 9;
     claws.push(claw);
   }
+  [...survivors, ...claws].forEach(hitWorld);              // nobody starts inside something solid
 }
 
 function showMessage(text) { message = text; messageUntil = time + 4; }
@@ -582,7 +682,7 @@ function updateStory(dt) {
     playLines(KID_TALK, () => { kid.following = true; showMessage(KID + " მოგყვება და დათუნია უჭირავს."); });
     return;
   }
-  if (kid.following) followPlayer(kid, 1.3, dt);
+  if (kid.following) { followPlayer(kid, 1.3, dt); pushOut(kid, player); hitWorld(kid); }
 
   // 2. Arrive at the camp
   if (kid.following && player.x > CAMP_X - 7) {
@@ -610,7 +710,7 @@ function updateStory(dt) {
   // It walks at you, and sometimes charges.
   if (slide(monster, dt)) return;
   if (time > monster.nextCharge + 0.45) monster.nextCharge = time + rand(1.8, 3);
-  moveTowards(monster, player, time > monster.nextCharge ? 8 : 3.6, dt);
+  moveTowards(monster, wayAround(monster, player, ROAD_THINGS), time > monster.nextCharge ? 8 : 3.6, dt);
   pushOut(monster, player); hitWorld(monster);
   if (dist(monster, player) < 1.6 && time >= monster.nextHit) { monster.nextHit = time + 0.9; hurtPlayer(20); }
 
@@ -642,12 +742,14 @@ function moveTowards(thing, target, speed, dt) {
   thing.x += (target.x - thing.x) / d * speed * dt;
   thing.y += (target.y - thing.y) / d * speed * dt;
 }
-// Walks to the target. If a rock is in the way, it goes around it for a moment.
+// Walks to the target, around houses and other big things. If a rock is in the way, it goes around it for a moment.
 function walkAround(thing, target, speed, dt) {
   const stopped = time - thing.stepAt < 0.12 && Math.hypot(thing.x - thing.stepX, thing.y - thing.stepY) < speed * thing.stepLong * 0.35;      // stepLong: how long the last step took
-  if (stopped && !(time < thing.aroundUntil) && dist(thing, target) > 1.8) { thing.aroundUntil = time + rand(0.4, 1.1); thing.aroundSide = pick([-1, 1]) * rand(1.3, 2); }
+  if (stopped && !(time < thing.aroundUntil) && dist(thing, target) > 1 && [...rocks, ...STUMPS].some(o => dist(thing, o) < thing.r + o.r + 0.1)) {
+    thing.tries = time - (thing.aroundUntil ?? -9) < 1.5 ? Math.min(5, thing.tries + 1) : 0;      // still stuck? Then walk further away this time
+    thing.aroundUntil = time + rand(0.4, 1.1) * (1 + 0.6 * thing.tries); thing.aroundSide = pick([-1, 1]) * rand(1.3, 2); }
   thing.stepAt = time; thing.stepLong = dt; thing.stepX = thing.x; thing.stepY = thing.y;
-  if (!(time < thing.aroundUntil)) { moveTowards(thing, target, speed, dt); return; }
+  if (!(time < thing.aroundUntil)) { moveTowards(thing, wayAround(thing, target, ROAD_THINGS), speed, dt); return; }
   const angle = Math.atan2(target.y - thing.y, target.x - thing.x) + thing.aroundSide;
   thing.x += Math.cos(angle) * speed * dt; thing.y += Math.sin(angle) * speed * dt;
 }
@@ -670,7 +772,8 @@ function pushOut(thing, other) {
   thing.x += nx * overlap; thing.y += ny * overlap;
 }
 function hitWorld(thing) {
-  rocks.forEach(rock => pushOut(thing, rock));
+  rocks.forEach(rock => pushOut(thing, rock)); STUMPS.forEach(stump => pushOut(thing, stump));
+  ROAD_THINGS.forEach(b => hitBox(thing, b));
   thing.x = Math.min(MAP_LENGTH - thing.r, Math.max(thing.r, thing.x));
   thing.y = Math.min(MAP_HALF - thing.r, Math.max(-MAP_HALF + thing.r, thing.y));
 }
@@ -721,11 +824,12 @@ function helpWounded(s) {
   showMessage("შენს სახვევებს ხარჯავ. ანტონი შაშხანას იღებს. ის შენს მტრებს ესვრის.");
 }
 function reveal(s, words = s.name + " რობოტი იყო! ესროლე!") {
-  s.revealed = true; s.following = false; s.picture = s.wounded ? woundedRobotPicture : robotPicture; s.nextHit = time + 0.6;
+  s.revealed = true; s.following = false; s.picture = s.wounded ? woundedRobotPicture : tornPicture(PERSON, s.coat, s.hair, rand(0.35, 0.6)); s.nextHit = time + 0.6;
   sounds.reveal(); actCard = null; sparks(s, 22); smoke(s, 6); shakeScreen(0.6);
   showMessage(words);
 }
 function hurtSurvivor(s) {
+  if (s.lena) return;                                        // the story needs Lena
   s.health--; s.flash = time + 0.08;
   if (s.isRobot && !s.revealed) reveal(s);
   else if (s.isRobot) hitMetal(s);
@@ -808,6 +912,7 @@ function update(dt) {
   player.x += dx * playerSpeed() * dt;
   player.y += dy * playerSpeed() * dt;
   survivors.forEach(s => { if (!s.following && !s.revealed) pushOut(player, s); });
+  [...soldiers, ...(villageHere()?.soldiers || [])].forEach(s => pushOut(player, s));
   hitWorld(player);
   if (player.x > GATE_X - 0.6 && player.x < GATE_X + 2) {
     player.x = GATE_X - 0.6;
@@ -831,6 +936,7 @@ function update(dt) {
     } else if (s.following) {
       followPlayer(s, 1.6 + 0.7 * place, dt);
       place++;
+      pushOut(s, player); survivors.forEach(other => { if (other !== s && other.following) pushOut(s, other); }); hitWorld(s);      // friends make room for you
       if (s.isRobot && time >= s.revealTime) reveal(s);
     }
   }
@@ -849,11 +955,11 @@ function update(dt) {
   for (const b of bullets) {
     b.x += b.dx * BULLET_SPEED * dt; b.y += b.dy * BULLET_SPEED * dt;
     const touching = t => dist(b, t) < b.r + t.r;
-    const claw = claws.find(c => c.health > 0 && touching(c)), survivor = survivors.find(s => (!s.following || s === b.target) && touching(s));   // bullets pass through friends
+    const claw = claws.find(c => c.health > 0 && touching(c)), survivor = survivors.find(s => !s.lena && (!s.following || s === b.target) && touching(s));   // bullets pass through friends
     if (claw) { claw.awake = true; claw.health--; claw.health > 0 ? hitMetal(claw) : breakRobot(claw); claw.flash = time + 0.08; b.until = 0; }
     else if (monster && touching(monster)) { b.until = 0; hurtMonster(); if (state !== "playing") break; }
     else if (survivor) { hurtSurvivor(survivor); b.until = 0; }
-    else if (rocks.some(touching) || Math.abs(b.y) > MAP_HALF) { b.until = 0; sparks(b, 4, ["#a39a8a", "#6b5b4b"], 2.5, 0.3, 0.07); }
+    else if (rocks.some(touching) || TALL.some(t => inBox(b, t)) || Math.abs(b.y) > MAP_HALF) { b.until = 0; sparks(b, 4, ["#a39a8a", "#6b5b4b"], 2.5, 0.3, 0.07); }
   }
   bullets = bullets.filter(b => time < b.until);
   claws = claws.filter(c => c.health > 0);
@@ -875,7 +981,7 @@ const humansSaved = () => chapter === 3 ? survivors.filter(s => !s.isRobot && !s
 
 const GUNS = {
   pistol:  { name: "Pistol",  wait: 0.25, bullets: 1, spread: 0,    time: 1 },
-  shotgun: { name: "Shotgun", wait: 0.75, bullets: 6, spread: 0.45, time: 0.4 },
+  shotgun: { name: "Shotgun", wait: 0.75, bullets: 4, spread: 0.27, time: 0.2 },
   knife:   { name: "Knife",   wait: 0.18, reach: 1.9, knockBack: 10 }              // bigger knockBack pushes them further
 };
 const GUN_ORDER = ["pistol", "shotgun", "knife"];
@@ -883,7 +989,7 @@ const SHOP = [
   { name: "Fresh bread", words: () => "Run faster (" + kit.bread + " / 3)", price: 30, full: () => kit.bread >= 3, buy() { kit.bread++; } },
   { name: "Meat stew", words: () => "+25 health (" + kit.stew + " / 4)", price: 40, full: () => kit.stew >= 4, buy() { kit.stew++; player.health += 25; } },
   { name: "Medkit", words: () => (touch ? "Heals 50" : "Press H to heal 50") + " (you have " + kit.medkits + ")", price: 20, full: () => kit.medkits >= 9, buy() { kit.medkits++; } },
-  { name: "Shotgun", words: () => "6 bullets at once, short range", price: 80, full: () => kit.guns.includes("shotgun"), buy() { kit.guns.push("shotgun"); kit.gun = "shotgun"; } },
+  { name: "Shotgun", words: () => "4 bullets at once, only works up close", price: 80, full: () => kit.guns.includes("shotgun"), buy() { kit.guns.push("shotgun"); kit.gun = "shotgun"; } },
   { name: "Knife", words: () => "Very fast swings that push enemies back", price: 50, full: () => kit.guns.includes("knife"), buy() { kit.guns.push("knife"); kit.gun = "knife"; } }
 ];
 
@@ -924,8 +1030,8 @@ function updateVillages(dt) {
     for (const p of v.people) {
       if (p.wait > 0) { p.wait -= dt; continue; }
       if (!p.goal) p.goal = { x: v.x + rand(-6, 6), y: rand(1.5, 8.5) };
-      moveTowards(p, p.goal, 1.3, dt);
-      if (dist(p, p.goal) < 0.2) { p.goal = null; p.wait = rand(2, 7); }
+      walkAround(p, p.goal, 1.3, dt); pushOut(p, player); hitWorld(p);
+      if (dist(p, p.goal) < 0.7) { p.goal = null; p.wait = rand(2, 7); }
     }
   }
   const v = villageHere();
@@ -1017,7 +1123,7 @@ function switchGun(number) {
 }
 
 // ---------- Drawing ----------
-function drawVillage(v) {
+function drawVillage(v, at) {
   box(v.x - 8, -MAP_HALF, 16, MAP_HALF * 2, "#75665a");
   const number = villages.indexOf(v);
   for (const [dx, y, colour] of [[number % 2 ? 5 : -5, -7.5, number % 3 ? "#7a5238" : "#70483a"], [0, -8.2, "#6b5b46"]]) {       // houses
@@ -1025,15 +1131,19 @@ function drawVillage(v) {
     box(x - 1.7, y - 0.6, 3.4, 2.4, colour); box(x - 0.4, y + 0.6, 0.8, 1.2, "#2b2018"); box(x + 0.75, y + 0.2, 0.6, 0.6, "#ffd98a");
     ctx.fillStyle = "#3d2c24"; ctx.beginPath(); ctx.moveTo(x - 2.1, y - 0.5); ctx.lineTo(x, y - 2.1); ctx.lineTo(x + 2.1, y - 0.5); ctx.fill();
   }
-  drawLandmark(number, v.x + (number % 2 ? -5 : 5));
+  drawLandmark(number, landmarkX(number));
+  at(-2.7, () => {
   drawPerson(v.trader, v.trader.picture, 1);
   box(v.x - 1.7, -2.9, 3.4, 0.7, "#5c4632");                                            // the shop
   for (let i = 0; i < 8; i++) box(v.x - 2 + i * 0.5, -5, 0.5, 0.6, i % 2 ? "#e8e4da" : "#b3261d");
   box(v.x - 1.9, -4.5, 0.1, 2.2, "#3a2c20"); box(v.x + 1.8, -4.5, 0.1, 2.2, "#3a2c20");
   circle(v.x - 1, -2.7, 0.18, "#d9a25a"); circle(v.x - 0.4, -2.7, 0.18, "#d9a25a"); box(v.x + 0.5, -2.9, 0.5, 0.35, "#f2f2f2"); box(v.x + 0.7, -2.85, 0.1, 0.25, "#d11"); box(v.x + 0.62, -2.77, 0.26, 0.1, "#d11");
-  drawFire(v.x, 3.5);
-  for (const dx of [-8, 8]) for (const y of [-4.6, -3.9, 3.9, 4.6]) box(v.x + dx - 0.45, y - 0.3, 0.9, 0.55, "#8a7a5a");
-  [...v.soldiers, ...v.people].sort((a, b) => a.y - b.y).forEach(p => drawPerson(p, p.picture, 1));
+  });
+  at(3.4, () => drawFire(v.x, 3.5));
+  for (const dx of [-8, 8]) for (const y of [-4.6, 3.9]) at(y + 0.3, () => { for (const row of [y, y + 0.7]) box(v.x + dx - 0.45, row - 0.3, 0.9, 0.55, "#8a7a5a"); });
+  [...v.soldiers, ...v.people].forEach(p => at(p.y, () => drawPerson(p, p.picture, 1)));
+}
+function drawVillageNames(v) {
   ctx.textAlign = "center"; ctx.fillStyle = "#fff"; ctx.font = "0.5px sans-serif"; ctx.fillText(v.name, v.x, -5.25);
   ctx.font = "0.42px sans-serif";
   v.people.forEach(p => { if (dist(p, player) < 3) ctx.fillText(p.name, p.x, p.y - 0.95); });
@@ -1096,7 +1206,7 @@ const LEVEL_WORDS = ["", "კლანჭები სწავლობენ. 
 let worstLevel = 0;
 
 function newClaw(x, y, level, more = {}) {
-  return { x, y, level, r: 0.35 + 0.04 * level, health: clawHealth(level), awake: false, nextBite: 0, nextJump: 0, flash: 0, ...more };
+  return { x, y, level, r: 0.35 + 0.04 * level, health: clawHealth(level), awake: false, nextBite: 0, nextJump: 0, flash: 0, seed: Math.floor(rand(0, 4)), ...more };
 }
 function wakeClaw(c) {
   c.awake = true; c.nextJump = time + 0.6; sounds.wake(c); sparks(c, 12, ["#5c4f45", "#7a6857", "#463a31"], 4, 0.6, 0.13);
@@ -1119,15 +1229,17 @@ function drawClaw(c) {
   const level = c.level || 0;
   if (!c.awake) { circle(c.x, c.y, 0.3 + 0.03 * level, "rgba(25,14,8,0.17)"); return; }
   const shaking = time < c.jumpStart ? 0.09 : 0;
-  drawPicture({ x: c.x + rand(-shaking, shaking), y: c.y + rand(-shaking, shaking), flash: c.flash }, clawPictures[level], clawSize(level));
+  drawPicture({ x: c.x + rand(-shaking, shaking), y: c.y + rand(-shaking, shaking), flash: c.flash, seed: c.seed }, clawPictures[level], clawSize(level));
 }
 // Red eyes that you can see in the dark
 function drawClawEyes(c) {
   if (!c.awake || !(c.level >= 1)) return;
-  const size = clawSize(c.level), glow = 0.05 + 0.014 * c.level;
-  for (const side of [-1, 1]) {
-    circle(c.x + side * size * 0.17, c.y - size * 0.08, glow * 2.6, "rgba(255,40,20,0.25)");
-    circle(c.x + side * size * 0.17, c.y - size * 0.08, glow, "#ff4a36");
+  drawEyes(c, clawPictures[c.level], clawSize(c.level), 0.05 + 0.014 * c.level);
+}
+function drawEyes(thing, picture, size, glow) {
+  for (const [x, y] of picture.eyes || []) {
+    circle(thing.x + x * size, thing.y + y * size, glow * 2.6, "rgba(255,40,20,0.25)");
+    circle(thing.x + x * size, thing.y + y * size, glow, "#ff4a36");
   }
 }
 
@@ -1324,7 +1436,7 @@ const SAY_ROOM = { beds1: "საძინებელში", beds2: "საძ
 const WALLS = [[-0.5, -0.5, 47, 0.5], [-0.5, 26, 47, 0.5], [-0.5, 0, 0.5, 26], [46, 0, 0.5, 26]];
 for (const x of [11.5, 23, 34.5]) WALLS.push([x - 0.2, 0, 0.4, 9.1], [x - 0.2, 16.9, 0.4, 9.1]);
 for (const y of [9.1, 16.5]) [0, ...DOOR_X].forEach((x, i) => { const from = i ? x + 1.2 : 0, to = i < 4 ? DOOR_X[i] - 1.2 : 46; WALLS.push([from, y, to - from, 0.4]); });
-const PLACES = { power: { x: 5.75, y: 23 }, bed: { x: 1.9, y: 2.4 }, body: { x: 0, y: 0 } };
+const PLACES = { power: { x: 5.75, y: 23.6 }, bed: { x: 1.05, y: 2.4 }, body: { x: 0, y: 0 } };
 
 let day = 1, stage = "power", bunkerSave = null, mystery = null, fighting = false;
 let actCard = null;                                       // big text like "ACT TWO"
@@ -1363,9 +1475,10 @@ function loadBunker(saved) {
   Object.assign(player, day === 1 ? { x: 3, y: 13 } : { x: 3.4, y: 3.5 }, { health: maxHealth() });
   survivors = data.people.map(p => {
     const r = ROOMS[day === 1 ? "hall" : pick(Object.keys(ROOMS))];
-    return { ...p, r: 0.45, x: rand(r.x1, day === 1 ? 20 : r.x2), y: rand(r.y1, r.y2), helped: true, met: true, following: false, revealed: false, revealTime: Infinity,
+    return { ...p, r: 0.45, ...(day === 1 ? { x: rand(r.x1, 20), y: rand(r.y1, r.y2) } : freeSpot(r)), helped: true, met: true, following: false, revealed: false, revealTime: Infinity,
       health: p.isRobot ? THIRD_HEALTH : 1, nextHit: 0, nextShot: 0, flash: 0, wait: rand(0, 3), goal: null, picture: pictureOf(p) };
   });
+  if (mystery.victim && FURNITURE.some(b => inBox(mystery.victim, b, 0.5))) Object.assign(mystery.victim, freeSpot(ROOMS[mystery.victim.room], 0.75, 1.5));      // from an older save
   if (mystery.victim) Object.assign(PLACES.body, { x: mystery.victim.x, y: mystery.victim.y });
   bunkerSave = saved;
   view.x = player.x; view.y = player.y;
@@ -1398,7 +1511,7 @@ function enterBunker(friends) {
 function makeNight(victim) {
   const m = mystery, robot = survivors.find(s => s.isRobot), humans = shuffle(humansInside()), night = day - 1;
   const room = pick(Object.keys(SAY_ROOM)), r = ROOMS[room];
-  m.victim = { ...packPeople([victim])[0], room, x: rand(r.x1 + 2, r.x2 - 2), y: rand(r.y1 + 2, r.y2 - 1) };
+  m.victim = { ...packPeople([victim])[0], room, ...freeSpot(r, 0.75, 1.5) };
   m.dead.push(victim.name);
 
   // The clue you find if you search. Clues are always true.
@@ -1558,11 +1671,11 @@ const killedLine = () => humansKilled ? ["უდანაშაულო ად�
 function startFight(robot) {
   fighting = true;
   Object.assign(player, { x: 17, y: 13, health: maxHealth() }); Object.assign(robot, { x: 24, y: 13, health: THIRD_HEALTH, goal: null });
-  survivors.forEach((s, i) => { if (s !== robot) { const r = ROOMS[i % 2 ? "beds1" : "books"]; Object.assign(s, { x: rand(r.x1, r.x2), y: rand(r.y1, r.y2), wait: 999, goal: null }); } });      // the others hide
+  survivors.forEach((s, i) => { if (s !== robot) { Object.assign(s, { ...freeSpot(ROOMS[i % 2 ? "beds1" : "books"]), wait: 999, goal: null }); } });      // the others hide
   view.x = 20; view.y = 13;
   playLines([[robot.name, "არ გძინავს. სამწუხაროა."], [robot.name, "სისხლდენა ვისწავლეთ. ტირილი ვისწავლეთ. შენ მაინც მიპოვე."]], () => {
     reveal(robot, robot.name + " მესამე სახეობაა! გაანადგურე!");
-    robot.picture = makePicture(THIRD, robot.coat || "#6e6040", robot.hair || "#55492f");
+    robot.picture = thirdPicture(robot.coat, robot.hair);
   });
 }
 function winMystery(name) {
@@ -1585,7 +1698,7 @@ function callClaws(count) {
 function updateBoss(s, dt) {
   const part = bossPart(s), d = dist(s, player);
   if (part > (s.part || 1)) {                                  // it gets worse
-    s.part = part; s.angryUntil = time + 1; s.chargeUntil = 0;
+    s.part = part; s.picture = thirdPicture(s.coat, s.hair, part); s.angryUntil = time + 1; s.chargeUntil = 0;
     sounds.reveal(); showMessage(BOSS_WORDS[part]); callClaws(BOSS_CLAWS);
   }
   if (time < s.angryUntil) return;
@@ -1598,14 +1711,14 @@ function updateBoss(s, dt) {
     return;
   }
   if (time < s.tiredUntil) return;                             // after a charge it needs a moment. Shoot!
-  if (time > (s.nextCharge || 0) && d > 2.2 && d < 9 && roomOf(s) === roomOf(player)) {
+  if (time > (s.nextCharge || 0) && d > 2.2 && d < 9 && roomOf(s) === roomOf(player) && !FURNITURE.some(b => lineHits(s, player, b, 0.4) !== null)) {
     s.chargeStart = time + 0.65 - 0.1 * part; s.chargeUntil = s.chargeStart + 0.6; s.tiredUntil = s.chargeUntil + 0.9 - 0.2 * part;
     s.nextCharge = s.tiredUntil + 3.2 - 0.7 * part; s.chargeHit = false;
     s.chargeX = (player.x - s.x) / d; s.chargeY = (player.y - s.y) / d;
     sounds.scream(s);
     return;
   }
-  moveTowards(s, nextStepTo(s, player), THIRD_SPEED + 0.35 * (part - 1), dt);
+  moveTowards(s, indoorStep(s, player), THIRD_SPEED + 0.35 * (part - 1), dt);
   pushOut(s, player); hitWalls(s);
   if (d < 1.2 && time >= s.nextHit) { s.nextHit = time + 0.9 - 0.1 * part; hurtPlayer(THIRD_DAMAGE); }
 }
@@ -1613,7 +1726,7 @@ function updateBunkerClaws(dt) {
   for (const c of claws) {
     const d = dist(c, player);
     if (slide(c, dt)) continue;
-    if (roomOf(c) !== roomOf(player) || !jumpAtYou(c, d, dt)) moveTowards(c, nextStepTo(c, player), clawSpeed(c.level), dt);
+    if (roomOf(c) !== roomOf(player) || !jumpAtYou(c, d, dt)) moveTowards(c, indoorStep(c, player), clawSpeed(c.level), dt);
     claws.forEach(other => { if (other !== c) pushOut(c, other); });
     pushOut(c, player); hitWalls(c);
     if (d < 1.1 && time >= c.nextBite) { c.nextBite = time + 0.8; hurtPlayer(clawDamage(c.level)); }
@@ -1629,16 +1742,7 @@ function drawBossBar(mid) {
 
 // ---------- Playing in the bunker ----------
 function hitWalls(thing) {
-  for (const [x, y, w, h] of WALLS) {
-    const nearX = Math.max(x, Math.min(thing.x, x + w)), nearY = Math.max(y, Math.min(thing.y, y + h));
-    const d = Math.hypot(thing.x - nearX, thing.y - nearY);
-    if (d >= thing.r) continue;
-    if (d === 0) {                                           // it is inside the wall: push it out on the closest side
-      const out = [[thing.x - x, () => { thing.x = x - thing.r; }], [x + w - thing.x, () => { thing.x = x + w + thing.r; }], [thing.y - y, () => { thing.y = y - thing.r; }], [y + h - thing.y, () => { thing.y = y + h + thing.r; }]];
-      out.sort((a, b) => a[0] - b[0])[0][1](); continue;
-    }
-    thing.x += (thing.x - nearX) / d * (thing.r - d); thing.y += (thing.y - nearY) / d * (thing.r - d);
-  }
+  FURNITURE.forEach(b => hitBox(thing, b)); WALLS.forEach(b => hitBox(thing, b));
   thing.x = Math.max(thing.r, Math.min(BUNKER_W - thing.r, thing.x)); thing.y = Math.max(thing.r, Math.min(BUNKER_H - thing.r, thing.y));      // nobody leaves the bunker
 }
 // Walking between rooms: go to the front of the door, straight through it, and then to the target.
@@ -1666,10 +1770,11 @@ function updateBunker(dt) {
       updateBoss(s, dt);
       continue;
     }
+    pushOut(s, player); hitWalls(s);                          // people make room for you
     if (s.wait > 0) { s.wait -= dt; continue; }
-    if (!s.goal) { const r = ROOMS[pick(Object.keys(ROOMS))]; s.goal = { x: rand(r.x1, r.x2), y: rand(r.y1, r.y2) }; }
-    moveTowards(s, nextStepTo(s, s.goal), 1.8, dt);
-    if (dist(s, s.goal) < 0.2) { s.goal = null; s.wait = rand(4, 14); }
+    if (!s.goal) { s.goal = freeSpot(ROOMS[pick(Object.keys(ROOMS))]); s.walkEnds = time + 60; }
+    moveTowards(s, indoorStep(s, s.goal), 1.8, dt); hitWalls(s);
+    if (dist(s, s.goal) < 0.2 || time > s.walkEnds) { s.goal = null; s.wait = rand(4, 14); }
   }
   updateBunkerClaws(dt);
   for (const b of bullets) {
@@ -1687,7 +1792,7 @@ function updateBunker(dt) {
   updateSounds(dx !== 0 || dy !== 0);
 }
 
-const jobInReach = () => !fighting && dist(player, PLACES[currentJob()[0]]) < 1.9;
+const jobInReach = () => !fighting && dist(player, PLACES[currentJob()[0]]) < 2.3;
 function doJob() {
   const [place] = currentJob();
   if (place === "bed") { day === 1 ? nightFalls(null) : openNotes("night"); return; }
@@ -1720,18 +1825,18 @@ function drawBunkerWorld(w, h) {
   box(0, 12, 0.35, 2, "#777d88"); box(0, 12.95, 0.35, 0.1, "#3f444d");                                            // the door outside
   for (const x0 of [0, 11.5]) for (const y of [0.9, 6]) for (let i = 0; i < 5; i++) {                              // beds
     if (y > 5 && i === 2) continue;
-    const mine = !x0 && y < 5 && !i, x = x0 + 1.2 + i * 2;
+    const mine = !x0 && y < 5 && !i, x = x0 + (y < 5 ? 0.4 + i * 2.3 : [0.4, 2.3, 0, 7.6, 9.5][i]);
     box(x, y, 1.3, 2.1, mine ? "#b08a3a" : "#6b6f5a"); box(x + 0.1, y + 0.1, 1.1, 0.5, "#c9c5b8");
   }
-  box(24, 0.4, 8, 1, "#5c4632"); box(25, 0.5, 1.2, 0.7, "#2b2b30"); circle(25.3, 0.85, 0.2, "#ff9a3c"); circle(25.9, 0.85, 0.2, "#ff9a3c");       // kitchen
+  box(23.2, 0.4, 8.8, 1, "#5c4632"); box(25, 0.5, 1.2, 0.7, "#2b2b30"); circle(25.3, 0.85, 0.2, "#ff9a3c"); circle(25.9, 0.85, 0.2, "#ff9a3c");       // kitchen
   for (const x of [25.5, 30]) { box(x, 4.2, 2.6, 1.5, "#6b5134"); circle(x + 0.7, 4.9, 0.22, "#c9c5b8"); circle(x + 1.8, 4.9, 0.22, "#c9c5b8"); }
   box(37, 0.4, 6, 1, "#5c4632"); box(38.5, 0.2, 1.8, 0.9, "#3c4a3c"); circle(39, 0.65, 0.28, power ? "#7dff8a" : "#1d241d"); box(41, 0.3, 1.2, 0.8, "#2b2b30");     // radio
   const shake = power ? Math.sin(now / 30) * 0.02 : 0;
   box(4 + shake, 23.6, 3.5, 1.3, "#8a5a24"); box(4.4 + shake, 23.2, 0.9, 0.5, "#3a3a3a"); circle(6.9 + shake, 24.2, 0.22, power ? "#7dff8a" : "#ff2e1f");            // generator
   for (const y of [19, 22, 24.6]) { box(13, y, 8.6, 0.8, "#5c4632"); for (let i = 0; i < 10; i++) box(13.2 + i * 0.84, y - 0.25, 0.5, 0.65, ["#8c4038", "#40598c", "#997a38"][(i + Math.floor(y)) % 3]); }      // storage
   for (let i = 0; i < 4; i++) { box(24.4 + i * 2.5, 22.6, 1.4, 2.3, "#d5d8dc"); box(24.5 + i * 2.5, 22.7, 1.2, 0.5, "#fff"); }                                        // hospital
-  box(24, 17.4, 1.4, 1, "#f2f2f2"); box(24.6, 17.5, 0.2, 0.8, "#d11"); box(24.3, 17.8, 0.8, 0.2, "#d11");
-  for (const y of [18.4, 21.4, 24.6]) { box(36, y, 8.4, 0.8, "#4a3322"); for (let i = 0; i < 20; i++) box(36.15 + i * 0.41, y - 0.3, 0.3, 0.8, ["#6b3038", "#33475e", "#4b5e33", "#7a6a3a"][(i * 7 + Math.floor(y)) % 4]); }   // library
+  box(23.2, 17.4, 1.4, 1, "#f2f2f2"); box(23.8, 17.5, 0.2, 0.8, "#d11"); box(23.5, 17.8, 0.8, 0.2, "#d11");
+  for (const y of [19, 21.4, 24.6]) { box(36, y, 8.4, 0.8, "#4a3322"); for (let i = 0; i < 20; i++) box(36.15 + i * 0.41, y - 0.3, 0.3, 0.8, ["#6b3038", "#33475e", "#4b5e33", "#7a6a3a"][(i * 7 + Math.floor(y)) % 4]); }   // library
   WALLS.forEach(([x, y, a, b]) => box(x, y, a, b, "#23242b"));
   ctx.fillStyle = "rgba(255,255,255,0.2)"; ctx.textAlign = "center"; ctx.font = "0.55px sans-serif";
   for (const r of Object.values(ROOMS)) if (r.door) ctx.fillText(r.name, r.door.x, r.door.y < 13 ? 10.1 : 16.2);
@@ -1763,7 +1868,7 @@ function drawBunkerWorld(w, h) {
   light.addColorStop(0, "rgba(5,5,10,0)"); light.addColorStop(1, power ? "rgba(5,5,10,0.6)" : "rgba(5,5,10,0.9)");
   ctx.fillStyle = light; ctx.fillRect(view.x - 30, view.y - 20, 60, 40);
   claws.forEach(drawClawEyes);
-  survivors.filter(s => s.revealed).forEach(s => circle(s.x + 0.16, s.y - 0.5, 0.11, "#ff4a36"));       // its eye shines in the dark
+  survivors.filter(s => s.revealed).forEach(s => drawEyes(s, s.picture, 1.3 + 0.15 * (bossPart(s) - 1), 0.1));       // its eye shines in the dark
   if (state === "playing") {                                 // a yellow arrow shows where to go
     if (!fighting) {
       const place = PLACES[currentJob()[0]], y = place.y - 1.5 + Math.sin(now / 200) * 0.15;
@@ -1969,12 +2074,12 @@ function mouseInWorld() {
 }
 function aimAtMouse() { const m = mouseInWorld(); player.aim = Math.atan2(m.y - player.y, m.x - player.x); }
 
-const enemiesNear = () => !!monster || claws.some(c => c.awake && dist(c, player) < 11) || survivors.some(s => s.revealed);
+const enemiesNear = () => !!monster || claws.some(c => c.awake && dist(c, player) < 11) || survivors.some(s => s.revealed && dist(s, player) < (chapter === 3 ? 99 : 14));
 // A friend you are pointing right at. Never during a fight, so you can't shoot them by accident.
 function friendUnderMouse() {
   if (touch || state !== "playing" || keys.KeyF || enemiesNear()) return undefined;      // on a phone, send a friend away first
   const m = mouseInWorld();
-  return survivors.find(s => s.following && dist(s, m) < 0.75);
+  return survivors.find(s => s.following && !s.lena && dist(s, m) < 0.75);
 }
 
 // ---------- Drawing ----------
@@ -1996,7 +2101,9 @@ function drawPerson(thing, picture, size) {
   drawPicture({ x: thing.x, y: thing.y - up, flash: thing.flash }, picture, size);
 }
 function drawPicture(thing, picture, size) {
-  const image = time < thing.flash ? picture.red : picture.normal, height = size * image.height / image.width;
+  const look = nowPicture(picture, thing.seed), image = time < thing.flash ? look.red : look.normal;
+  size *= picture.scale || 1;
+  const height = size * image.height / image.width;
   ctx.drawImage(image, thing.x - size / 2, thing.y - height / 2, size, height);
 }
 
@@ -2010,28 +2117,30 @@ function drawWorld(w, h) {
   GROUND.forEach((colour, i) => { const from = Math.max(ends[i], view.x - 25), to = Math.min(ends[i + 1], view.x + 25); if (to > from) box(from, -MAP_HALF, to - from + 0.05, MAP_HALF * 2, colour); });
   const halfWide = w / h * unitsTall() / 2, sees = (x, extra = 3) => Math.abs(x - view.x) < halfWide + extra;          // only draw what is on the screen
   patches.forEach(p => sees(p.x) && box(p.x, p.y, p.w, p.h, "rgba(25,14,8,0.17)"));
-  DECOR.forEach(d => sees(d.x) && drawDecor(d));
+  const queue = [], at = (y, draw) => queue.push([y, draw]);      // whoever is lower on the screen is in front, so draw them last
+  DECOR.forEach(d => { if (sees(d.x)) ["stump", "hand", "wire"].includes(decorKind(d)) ? at(d.y, () => drawDecor(d)) : drawDecor(d); });
   box(BUNKER_X, -MAP_HALF, 6, MAP_HALF * 2, "#4d545c");
   box(BUNKER_X, -MAP_HALF, 0.2, MAP_HALF * 2, "#f2bf4d");
   box(-1, -MAP_HALF - 1, MAP_LENGTH + 2, 1, "#29262b"); box(-1, MAP_HALF, MAP_LENGTH + 2, 1, "#29262b");
   box(-1, -MAP_HALF, 1, MAP_HALF * 2, "#29262b"); box(MAP_LENGTH, -MAP_HALF, 1, MAP_HALF * 2, "#29262b");
 
   drawRoadAndGate(sees);
-  villages.forEach(v => { if (sees(v.x, 10)) drawVillage(v); });
-  drawSigns(sees); drawWrecks();
-  const seenRocks = rocks.filter(r => sees(r.x)).sort((a, b) => a.y - b.y);
-  seenRocks.forEach(r => r.y <= player.y && drawRock(r));                   // the others are in front of you
+  villages.forEach(v => { if (sees(v.x, 10)) drawVillage(v, at); });
+  at(-1.75, () => drawSigns(sees)); drawWrecks();
+  rocks.forEach(r => sees(r.x) && at(r.y, () => drawRock(r)));
   // The camp: tents, a flag, a fire and sandbags
-  for (const [x, y] of [[CAMP_X + 3, -5], [CAMP_X + 4, 5], [CAMP_X - 1, 7]]) {
+  for (const [x, y] of TENTS) if (sees(x)) at(y, () => {
     ctx.fillStyle = "#4a4a33"; ctx.beginPath(); ctx.moveTo(x - 1.6, y + 1); ctx.lineTo(x, y - 1.2); ctx.lineTo(x + 1.6, y + 1); ctx.fill();
     ctx.fillStyle = "#26261b"; ctx.beginPath(); ctx.moveTo(x - 0.4, y + 1); ctx.lineTo(x, y - 0.3); ctx.lineTo(x + 0.4, y + 1); ctx.fill();
+  });
+  if (sees(CAMP_X, 4)) {
+  at(-1.85, () => { box(CAMP_X - 0.1, -4.5, 0.12, 2.9, "#222"); drawFlag("soviet", CAMP_X + 0.02, -4.4, 2.2, 1.32); });
+  at(-0.1, () => drawFire(CAMP_X + 2, 0));
+  for (const y of [-3.2, 2.5]) at(y + 0.3, () => { for (const row of [y, y + 0.7]) box(CAMP_X - 1.1, row - 0.3, 0.9, 0.55, "#8a7a5a"); });
   }
-  box(CAMP_X - 0.1, -4.5, 0.12, 2.9, "#222"); drawFlag("soviet", CAMP_X + 0.02, -4.4, 2.2, 1.32);
-  drawFire(CAMP_X + 2, 0);
-  for (const y of [-3.2, -2.5, 2.5, 3.2]) box(CAMP_X - 1.1, y - 0.3, 0.9, 0.55, "#8a7a5a");
-  soldiers.forEach(s => drawPerson(s, soldierPicture, 1));
+  soldiers.forEach(s => at(s.y, () => drawPerson(s, soldierPicture, 1)));
   if (bear) drawPicture(bear, bearPicture, 0.45);
-  if (kid && kid.x) {
+  if (kid && kid.x) at(kid.y, () => {
     if (!kid.changing) drawPerson(kid, childPicture, 0.85);
     else {                     // shaking, sparking, and flickering between boy and machine
       const shaky = { x: kid.x + rand(-0.09, 0.09), y: kid.y + rand(-0.09, 0.09), flash: kid.flash };
@@ -2039,12 +2148,11 @@ function drawWorld(w, h) {
       drawPicture(shaky, Math.random() < 0.5 ? childPicture : robotPicture, 0.85 * grow);
       for (let i = 0; i < 5; i++) box(kid.x + rand(-0.9, 0.9), kid.y + rand(-0.9, 0.9), 0.08, 0.08, "#ffe680");
     }
-  }
+  });
 
-  claws.forEach(c => sees(c.x) && drawClaw(c));
-  const you = { y: player.y, you: true };
-  (car.driving ? survivors : [...survivors, you]).slice().sort((a, b) => a.y - b.y).forEach(s => {
-    if (s.you) { drawPerson(player, player.picture, 1); drawWeapon(); return; }
+  claws.forEach(c => sees(c.x) && at(c.y, () => drawClaw(c)));
+  if (!car.driving) at(player.y, () => { drawPerson(player, player.picture, 1); drawWeapon(); });
+  survivors.forEach(s => at(s.y, () => {
     if (!sees(s.x) || (car.driving && s.following)) return;
     if (!s.wounded || s.helped || s.revealed) {
       // Friends turn see-through when they are in front of your gun.
@@ -2057,7 +2165,11 @@ function drawWorld(w, h) {
     }
     ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(-Math.PI / 2);      // lying on the ground
     drawPicture({ x: 0, y: 0, flash: s.flash }, s.picture, 1); ctx.restore();
-  });
+  }));
+  if (sees(car.x, 15) && chapter === 2) at(car.y + 0.2, drawCar);
+  if (monster) at(monster.y, () => monster && drawPicture(monster, monsterPicture, 2.1));
+  queue.sort((a, b) => a[0] - b[0]).forEach(([, draw]) => draw());
+  villages.forEach(v => { if (sees(v.x, 10)) drawVillageNames(v); });
   if (state !== "story" && !car.driving) survivors.forEach(s => {
     if (s.revealed || !sees(s.x)) return;
     if (!s.met && !s.wounded) {                                          // three dots: nobody has talked to this person yet
@@ -2065,9 +2177,6 @@ function drawWorld(w, h) {
       for (let i = -1; i < 2; i++) circle(s.x + i * 0.22, y - 0.02, 0.07, "#2b2520");
     } else if (s.met && dist(s, player) < 4 && !(Math.abs(s.x - player.x) < 1 && s.y > player.y && s.y < player.y + 1.8)) { ctx.font = "0.4px sans-serif"; ctx.textAlign = "center"; ctx.fillStyle = "rgba(255,255,255,0.75)"; ctx.fillText(s.name, s.x, s.y - 0.85); }
   });
-  if (sees(car.x, 15) && chapter === 2) drawCar();
-  if (monster) drawPicture(monster, monsterPicture, 2.1);
-  seenRocks.forEach(r => r.y > player.y && drawRock(r));
   drawBullets(); drawBits();
   ctx.strokeStyle = "#ffe680"; ctx.lineWidth = 0.08;
   tracers.forEach(t => { ctx.beginPath(); ctx.moveTo(t.x1, t.y1); ctx.lineTo(t.x2, t.y2); ctx.stroke(); });
@@ -2083,6 +2192,8 @@ function drawWorld(w, h) {
   ctx.fillStyle = light; ctx.fillRect(0, 0, w, h);
   ctx.save(); ctx.translate(w / 2, h / 2); ctx.scale(unit, unit); ctx.translate(-view.x, -view.y);
   claws.forEach(c => sees(c.x) && drawClawEyes(c));
+  survivors.forEach(s => s.revealed && sees(s.x) && drawEyes(s, s.picture, 1, 0.08));
+  if (monster) drawEyes(monster, monsterPicture, 2.1, 0.16);
   ctx.restore();
 }
 
@@ -2136,7 +2247,7 @@ function drawLoading(w, mid) {
   ctx.imageSmoothingEnabled = false;                          // you run, and a claw runs after you
   const x = left + 520 * done, bounce = Math.abs(Math.sin(loadTime * 11)) * 7;
   ctx.drawImage(player.picture.normal, x - 20, 320 - bounce, 40, 55);
-  if (x - 80 > left - 60) ctx.drawImage(clawPicture.normal, x - 90, 342 + Math.sin(loadTime * 30) * 2, 38, 33);
+  if (x - 80 > left - 60) ctx.drawImage(nowPicture(clawPicture).normal, x - 100, 334 + Math.sin(loadTime * 30) * 2, 52, 47);
   text("იტვირთება...", mid, 425, 18, "#a5a5b0");
   twoLines(loadTip, mid, 510, 21, "#ccd9e6");
 }
@@ -2147,7 +2258,8 @@ function drawFilmScene(w, mid) {
   ctx.imageSmoothingEnabled = false;
   ctx.save();
   const big = (picture, x, y, size, flip = false) => {
-    const image = picture.normal, height = size * image.height / image.width;
+    const image = nowPicture(picture).normal; size *= picture.scale || 1;
+    const height = size * image.height / image.width; y += height * (picture.under || 0) / image.height;
     ctx.save(); ctx.translate(x, y); if (flip) ctx.scale(-1, 1);
     ctx.drawImage(image, -size / 2, -height, size, height); ctx.restore();      // x is the middle, y is the feet
   };
@@ -2597,8 +2709,93 @@ const DECOR = Array.from({ length: 560 }, (_, n) => ({ n, x: 5 + random01(n + 30
   .filter(d => Math.abs(d.x - CAMP_X) > 9 && !VILLAGE_X.some(x => Math.abs(d.x - x) < 9.5));
 const DECOR_KINDS = [["crater", "crater", "wire", "helmet", "bones"], ["grass", "grass", "stump", "crater", "grass"], ["bricks", "bricks", "crater", "paper", "wire"],
   ["flowers", "bones", "grass", "flowers", "helmet"], ["cable", "hand", "cable", "crater", "metal"], ["tracks", "crater", "metal", "tracks", "bones"]];
-function drawDecor({ x, y, n, kind }) {
-  const what = x < CAMP_X ? (kind < 0.5 ? "grass" : "crater") : DECOR_KINDS[clawLevel(x)][Math.floor(kind * 5)], some = i => random01(n * 13 + i);
+const decorKind = d => d.x < CAMP_X ? (d.kind < 0.5 ? "grass" : "crater") : DECOR_KINDS[clawLevel(d.x)][Math.floor(d.kind * 5)];
+// ============================================================
+// SOLID THINGS: you bump into them and walk around. Each one is [x, y, wide, high].
+// ============================================================
+const TENTS = [[CAMP_X + 3, -5], [CAMP_X + 4, 5], [CAMP_X - 1, 7]];
+const TALL = [], LOW = [];                                 // bullets stop at tall things and fly over low ones
+for (const [x, y] of TENTS) LOW.push([x - 1.4, y - 0.4, 2.8, 1.05]);
+LOW.push([CAMP_X + 1.5, -0.35, 1, 0.5], [CAMP_X - 0.14, -1.95, 0.2, 0.25], [CAMP_X - 1.1, -3.35, 0.9, 0.9], [CAMP_X - 1.1, 2.35, 0.9, 0.9]);      // the fire, the flag and the sandbags
+LOW.push([CAMP_X + 8.4, -1.85, 0.2, 0.2], [CAR_X - 2.1, -0.5, 4.25, 1.2]);                   // a sign and the parked car
+const landmarkX = i => VILLAGE_X[i] + [5, -5, 5, -5, 5.4][i];
+const LANDMARK_SIZE = [[1.15, 1.15], [1.15, 1.15], [1.35, 1.35], [2.4, 1.9], [2.45, 2.45]];      // left and right of the middle
+VILLAGE_X.forEach((x, i) => {
+  const side = i % 2 ? 5 : -5, [left, right] = LANDMARK_SIZE[i];
+  TALL.push([x - 1.75, -30, 3.5, 23.25], [x + side - 1.75, -30, 3.5, 23.95], [landmarkX(i) - left, -30, left + right, 24.15]);      // two houses and the landmark
+  LOW.push([x - 1.95, -4.9, 3.9, 2.35], [x - 0.5, 3.15, 1, 0.5], [x + 9.6, -1.85, 0.2, 0.2]);                                  // the shop, the fire and the sign
+  for (const dx of [-8, 8]) LOW.push([x + dx - 0.45, -4.75, 0.9, 0.9], [x + dx - 0.45, 3.75, 0.9, 0.9]);                       // sandbags
+});
+for (const d of DECOR) if (decorKind(d) === "wire") LOW.push([d.x - 0.25, d.y - 0.35, 2.7, 0.45]);
+const ROAD_THINGS = [...TALL, ...LOW];
+const STUMPS = DECOR.filter(d => ["stump", "hand"].includes(decorKind(d))).map(d => ({ x: d.x, y: d.y, r: 0.3 }));      // small round things
+
+const FURNITURE = [];                                      // in the bunker
+for (const x of [0, 11.5]) FURNITURE.push([x - 0.2, -1, 11.9, 3.7], [x - 0.2, 5.85, 3.95, 1.9], [x + 7.35, 5.85, 4.35, 1.9]);      // beds
+FURNITURE.push([23, -1, 9, 2.05], [25.5, 4.05, 2.6, 1.3], [30, 4.05, 2.6, 1.3], [37, -1, 6, 2.05], [4, 23.05, 3.5, 1.5]);        // kitchen, radio, generator
+FURNITURE.push([13, 18.6, 8.6, 0.85], [13, 21.6, 8.6, 0.85], [13, 24.2, 8.6, 3], [23, 16, 1.7, 2.05]);                          // storage, first aid
+for (let i = 0; i < 4; i++) FURNITURE.push([24.4 + i * 2.5, 22.45, 1.4, 2.1]);                                                   // hospital beds
+FURNITURE.push([36, 18.55, 8.4, 0.9], [36, 20.95, 8.4, 0.9], [36, 24.15, 8.4, 3]);                                               // library
+
+// Pushes a round thing out of a box.
+function hitBox(thing, [x, y, w, h]) {
+  const nearX = Math.max(x, Math.min(thing.x, x + w)), nearY = Math.max(y, Math.min(thing.y, y + h));
+  const d = Math.hypot(thing.x - nearX, thing.y - nearY);
+  if (d >= thing.r) return;
+  if (d === 0) {                                             // it is inside the box: push it out on the closest side
+    const out = [[thing.x - x, () => { thing.x = x - thing.r; }], [x + w - thing.x, () => { thing.x = x + w + thing.r; }], [thing.y - y, () => { thing.y = y - thing.r; }], [y + h - thing.y, () => { thing.y = y + h + thing.r; }]];
+    out.sort((a, b) => a[0] - b[0])[0][1](); return;
+  }
+  thing.x += (thing.x - nearX) / d * (thing.r - d); thing.y += (thing.y - nearY) / d * (thing.r - d);
+}
+const inBox = (p, [x, y, w, h], space = 0) => p.x > x - space && p.x < x + w + space && p.y > y - space && p.y < y + h + space;
+// Does a straight line from a to b go through the box? Says how far along the line (0 to 1), or null.
+function lineHits(a, b, [x, y, w, h], space) {
+  let from = 0, to = 1;
+  for (const [start, end, low, high] of [[a.x, b.x, x - space, x + w + space], [a.y, b.y, y - space, y + h + space]]) {
+    const move = end - start;
+    if (Math.abs(move) < 1e-9) { if (start <= low || start >= high) return null; continue; }
+    const one = (low - start) / move, two = (high - start) / move;
+    from = Math.max(from, Math.min(one, two)); to = Math.min(to, Math.max(one, two));
+  }
+  return from < to ? from : null;
+}
+// Where to walk next to reach the target: straight to it, or first to a corner of the box that is in the way.
+function wayAround(thing, target, boxes) {
+  const space = thing.r + 0.05, tight = thing.r - 0.05, goal = { x: target.x, y: target.y };
+  const near = boxes.filter(([x, , w]) => x < Math.max(thing.x, goal.x) + 3 && x + w > Math.min(thing.x, goal.x) - 3);
+  for (const [x, y, w, h] of near) if (inBox(goal, [x, y, w, h], space)) {          // the target touches a box: go next to it
+    const out = [[goal.x - x, "x", x - space], [x + w - goal.x, "x", x + w + space], [goal.y - y, "y", y - space], [y + h - goal.y, "y", y + h + space]].sort((a, b) => a[0] - b[0])[0];
+    goal[out[1]] = out[2];
+  }
+  let block = null, closest = 2;
+  for (const b of near) { const part = lineHits(thing, goal, b, tight); if (part !== null && part < closest) { closest = part; block = b; } }
+  if (!block) return goal;
+  const [x, y, w, h] = block, clear = (a, b) => lineHits(a, b, block, tight) === null, others = chapter === 3 ? [...WALLS, ...near] : near;
+  const corners = [[x - space, y - space], [x + w + space, y - space], [x + w + space, y + h + space], [x - space, y + h + space]].map(([cx, cy]) => ({ x: cx, y: cy }));
+  corners.forEach(c => { c.free = (chapter === 3 || Math.abs(c.y) < MAP_HALF - tight) && !others.some(b => b !== block && inBox(c, b, tight)); });
+  corners.forEach((c, i) => {                                 // how far is it from this corner, and where do you go next?
+    c.next = goal; c.long = dist(c, goal);
+    if (clear(c, goal)) return;
+    c.long = Infinity;
+    for (const other of [corners[(i + 1) % 4], corners[(i + 3) % 4]]) {
+      const long = 0.3 + dist(c, other) + dist(other, goal) + (clear(other, goal) ? 0 : 20);
+      if (other.free && long < c.long) { c.long = long; c.next = other; }
+    }
+  });
+  const best = corners.filter(c => c.free && clear(thing, c)).sort((a, b) => dist(thing, a) + a.long - dist(thing, b) - b.long)[0];
+  return !best ? goal : dist(thing, best) < 0.15 ? best.next : best;
+}
+const indoorStep = (thing, target) => wayAround(thing, nextStepTo(thing, target), FURNITURE);
+// A random empty place in a room of the bunker.
+function freeSpot(r, space = 0.6, edge = 0) {
+  let spot;
+  for (let i = 0; i < 60; i++) { spot = { x: rand(r.x1 + edge, r.x2 - edge), y: rand(r.y1, r.y2) }; if (!FURNITURE.some(b => inBox(spot, b, space))) break; }
+  return spot;
+}
+
+function drawDecor(d) {
+  const { x, y, n } = d, what = decorKind(d), some = i => random01(n * 13 + i);
   if (what === "crater") { const r = 0.7 + some(1) * 0.9; oval(x, y, r * 1.15, r * 0.75, "rgba(255,230,200,0.07)"); oval(x, y + 0.05, r, r * 0.6, "rgba(0,0,0,0.25)"); oval(x, y + 0.14, r * 0.7, r * 0.38, "rgba(0,0,0,0.25)"); }
   else if (what === "wire") {
     for (let i = 0; i < 3; i++) { const px = x + i * 1.1; line("#3a2c20", 0.1, [px - 0.25, y + 0.3], [px + 0.25, y - 0.45]); line("#3a2c20", 0.1, [px + 0.25, y + 0.3], [px - 0.25, y - 0.45]); }
@@ -2741,7 +2938,7 @@ const winFilm = name => [
 ];
 // Ending 3: nobody found it. It opens the door from the inside.
 const loseFilm = robot => [
-  [8.5, "ღამით ის ბუნკერის კარს შიგნიდან აღებს.", drawLetIn(makePicture(THIRD, robot.coat || "#6e6040", robot.hair || "#55492f")), (every, t, before) => { if (at(1.4, t, before)) sounds.stamp(); if (t > 2.4) every(0.19, sounds.step); if (at(4.6, t, before)) sounds.glitch(); every(1, () => sounds.heartbeat(0.7)); }]
+  [8.5, "ღამით ის ბუნკერის კარს შიგნიდან აღებს.", drawLetIn(thirdPicture(robot.coat, robot.hair)), (every, t, before) => { if (at(1.4, t, before)) sounds.stamp(); if (t > 2.4) every(0.19, sounds.step); if (at(4.6, t, before)) sounds.glitch(); every(1, () => sounds.heartbeat(0.7)); }]
 ];
 // Ending 4: you did not save enough people.
 const DOOR_FILM = [
