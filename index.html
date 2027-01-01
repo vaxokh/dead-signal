@@ -27,7 +27,7 @@ const ROCK_COUNT = 255, BULLET_SPEED = 18;
 
 // ---------- Dialogue: add your own lines here ----------
 let touch = matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 0 && /Android|iPhone|iPad|Mobile/.test(navigator.userAgent);      // true on a phone. A key or a mouse turns it off, a finger turns it on.
-const VERSION = "ვერსია 21";
+const VERSION = "ვერსია 22";
 
 const QUESTIONS = ["საიდან მოხვედი?", "ბოლოს როდის ჭამე?", "ყველაზე მეტად რა გენატრება?"];
 const NORMAL = [
@@ -494,7 +494,7 @@ function updateLoading(dt) {
   buildWorld(Math.min(2, save.chapter), road);
   view.x = player.x; view.y = player.y;
   if (save.filmSeen) state = "playing"; else startFilm(INTRO, endFilm);
-  if (road) showAct(VILLAGE_NAMES[road.village - 1], "კეთილი იყოს შენი დაბრუნება"); else if (save.chapter === 2) showMessage("კეთილი იყოს შენი დაბრუნება. პირველი სოფელი აღმოსავლეთითაა.");
+  if (road) showAct(VILLAGE_NAMES[road.village - 1].toUpperCase(), "კეთილი იყოს შენი დაბრუნება"); else if (save.chapter === 2) showMessage("კეთილი იყოს შენი დაბრუნება. პირველი სოფელი აღმოსავლეთითაა.");
 }
 function deleteSlot(i) {
   if (!slots[i]) return;
@@ -502,7 +502,7 @@ function deleteSlot(i) {
   slots[i] = null; deleting = null; writeSlots(); sounds.stamp();
 }
 function startFilm(scenes, after) { film = scenes; afterFilm = after; introPage = 0; introTime = 0; state = "intro"; }
-function endFilm() { state = "playing"; saveGame({ filmSeen: true }); showAct("ACT ONE", "გზა"); }
+function endFilm() { state = "playing"; saveGame({ filmSeen: true }); showAct("ACT ONE", "The road"); }
 
 // Where each slot is on the screen (see sheet())
 const slotBox = (i, w) => touch ? { x: w / 2 - 440 + i % 2 * 446, y: 84 + Math.floor(i / 2) * 172, w: 434, h: 160 } : ({ x: w / 2 - 370, y: 150 + i * 118, w: 740, h: 104 });
@@ -833,7 +833,7 @@ function update(dt) {
 // VILLAGES: one every 100 metres. Bring real humans here to earn money, then buy things.
 // ============================================================
 const VILLAGE_X = [140, 240, 340, 440, 540];
-const VILLAGE_NAMES = ["მტვრისპირი", "ძველი წისქვილი", "წმინდა ვერა", "რკინის ხიდი", "უკანასკნელი სინათლე"];
+const VILLAGE_NAMES = ["Dust End", "Old Mill", "Saint Vera", "Iron Bridge", "Gori"];
 const REWARD = 30;                       // money for every real human
 const MUST_SAVE = 10;                    // the bunker only opens if you save this many people (Lena doesn't count)
 const peopleWithYou = () => survivors.filter(s => s.following && !s.lena).length;       // you can't be sure they are human!
@@ -900,7 +900,7 @@ function updateVillages(dt) {
     v.visited = true;
     sounds.trust();
     saveRoad(villages.indexOf(v) + 1);
-    showAct(v.name, "სოფელი " + (villages.indexOf(v) + 1) + " / " + villages.length + ".  თამაში შენახულია.");
+    showAct(v.name.toUpperCase(), "სოფელი " + (villages.indexOf(v) + 1) + " / " + villages.length + ".  თამაში შენახულია.");
   }
 }
 
@@ -1011,10 +1011,10 @@ function drawShop(w, mid) {
   box(0, -400, w, 1520, "rgba(8,8,13,0.72)");
   box(mid - 440, 70, 880, 600, "#17161c"); box(mid - 440, 70, 880, 5, YELLOW);
   const v = villageHere();
-  text("მოვაჭრე: " + (v ? v.name : "გზა"), mid - 410, 112, 26, "#fff", "left");
+  text("TRADER: " + (v ? v.name : "The road"), mid - 410, 112, 26, "#fff", "left");
   text("ფული: " + kit.money, mid + 410, 112, 26, YELLOW, "right");
   text(shopWords, mid, 148, 18, "#ccd9e6");
-  text("შენთან ერთად არიან", mid - 410, 186, 17, "#a5a5b0", "left"); text("ყიდვა", mid - 10, 186, 17, "#a5a5b0", "left");
+  text("WITH YOU", mid - 410, 186, 17, "#a5a5b0", "left"); text("BUY", mid - 10, 186, 17, "#a5a5b0", "left");
   const rows = shopRows(), over = shopMouse();
   if (mouse.moved && over >= 0) shopPick = over;
   mouse.moved = false;
@@ -1355,7 +1355,7 @@ function enterBunker(friends) {
     [5, found.length ? "კარის სკანერმა რობოტი იპოვა: " + found.map(f => f.name).join(", ") + ". მას კარი არ გაეღო." : "კარის სკანერი ამბობს, რომ ყველა ადამიანია.", drawScanner(found.map(f => f.picture)), every => every(0.6, () => tone("square", 900, 900, 0.08, 0.12))],
     [5, "ლენა: „მაგრამ სკანერი მხოლოდ ძველ სახეობებს ცნობს.“", drawFaces, every => every(1.1, () => sounds.heartbeat(0.5))]
   ];
-  startFilm(ARRIVE_FILM, () => { loadBunker(data); showAct("ACT TWO", "ბუნკერი"); });
+  startFilm(ARRIVE_FILM, () => { loadBunker(data); showAct("ACT TWO", "The bunker"); });
   return true;
 }
 
@@ -1468,7 +1468,7 @@ function drawNotes(w, mid) {
   if (mouse.moved && over >= 0 && over !== notePick) { notePick = over; noteSure = false; }
   mouse.moved = false;
   box(0, -400, w, 1520, night ? "rgba(5,5,12,0.93)" : "rgba(8,8,13,0.85)");
-  text(night ? "ღამე " + day + ": ვის მოკლავ?" : "ბლოკნოტი, დღე " + day, mid - 430, 36, 26, night ? "#ff6b5e" : "#fff", "left");
+  text(night ? "NIGHT " + day + ": WHO DO YOU KILL?" : "NOTEBOOK, DAY " + day, mid - 430, 36, 26, night ? "#ff6b5e" : "#fff", "left");
   text("ცოცხალია: " + survivors.length + (mystery.dead.length ? "     დაიღუპა: " + mystery.dead.slice(-5).join(", ") : ""), mid + 430, 36, 16, "#a5a5b0", "right");
   const clues = mystery.clues.slice(-4);
   if (!clues.length) text(noClueWords(), mid - 430, 76, 18, "#ccd9e6", "left");
@@ -2032,11 +2032,11 @@ function playTime(seconds) {
   const minutes = Math.floor(seconds / 60);
   return minutes < 60 ? minutes + " წთ" : Math.floor(minutes / 60) + " სთ " + minutes % 60 + " წთ";
 }
-const slotWords = save => !save.filmSeen ? "ომი" : save.chapter === 3 && bunkerSaveIsGood(save.bunker) ? "ACT TWO: ბუნკერი, დღე " + save.bunker.day : save.chapter >= 2 ? (roadIsGood(save.road) ? "ACT ONE: " + VILLAGE_NAMES[save.road.village - 1] : "ACT ONE: საბჭოთა ბანაკი") : "ACT ONE: გზა ბანაკისკენ";
+const slotWords = save => !save.filmSeen ? "The war" : save.chapter === 3 && bunkerSaveIsGood(save.bunker) ? "ACT TWO: The bunker, day " + save.bunker.day : save.chapter >= 2 ? (roadIsGood(save.road) ? "ACT ONE: " + VILLAGE_NAMES[save.road.village - 1] : "ACT ONE: The Soviet camp") : "ACT ONE: The road to the camp";
 const slotSaved = save => (save.chapter === 3 ? save.bunker : save.road)?.kit?.rescued || 0;
 function drawSlots(w, mid) {
   box(0, -400, w, 1520, "#08080c");
-  text("აირჩიე ფაილი", mid, 80, 40);
+  text("CHOOSE A FILE", mid, 80, 40);
   const m = mouseOnMenu();
   for (let i = 0; i < SLOTS; i++) {
     const b = slotBox(i, w), save = slots[i], hover = inside(m, b);
@@ -2056,7 +2056,7 @@ function drawSlots(w, mid) {
     text(slotWords(save), b.x + 130, b.y + 28, 23, "#fff", "left");
     text("დრო " + playTime(save.seconds) + "      სიკვდილი " + save.deaths + "      გადარჩენილი " + slotSaved(save) + "      " + new Date(save.savedAt).toLocaleDateString("ka-GE"), b.x + 130, b.y + 56, 16, "#a5a5b0", "left");
     const found = ENDINGS.filter(name => save.endings.includes(name)).length;
-    text("ფინალი " + found + " / " + ENDINGS.length, b.x + 130, b.y + 82, 16, YELLOW, "left");
+    text("ENDINGS " + found + " / " + ENDINGS.length, b.x + 130, b.y + 82, 16, YELLOW, "left");
     ENDINGS.forEach((name, k) => box(b.x + 260 + k * 20, b.y + 75, 13, 13, save.endings.includes(name) ? YELLOW : "#3a3842"));
     const d = deleteBox(i, w), sure = deleting === i;
     if (active || sure) {
@@ -2072,7 +2072,7 @@ function drawSlots(w, mid) {
 function drawLoading(w, mid) {
   const done = Math.min(1, loadTime / (LOADING_TIME - 0.2)), left = mid - 260;
   box(0, -400, w, 1520, "#08080c");
-  text("ფაილი " + (slotNumber + 1), mid, 250, 30);
+  text("FILE " + (slotNumber + 1), mid, 250, 30);
   box(left, 380, 520, 10, "#2a2830"); box(left, 380, 520 * done, 10, YELLOW);
   ctx.imageSmoothingEnabled = false;                          // you run, and a claw runs after you
   const x = left + 520 * done, bounce = Math.abs(Math.sin(loadTime * 11)) * 7;
@@ -2328,7 +2328,7 @@ function drawUI(w) {       // here the screen is always 720 tall, and 480 on a p
     drawIntro(w, mid);
   } else if (state === "ended") {
     box(0, 0, w, 720, "rgba(8,8,13,0.85)");
-    if (ENDINGS.includes(endTitle)) text("ფინალი " + (ENDINGS.indexOf(endTitle) + 1) + " / " + ENDINGS.length, mid, 155, 20, "#a5a5b0");
+    if (ENDINGS.includes(endTitle)) text("ENDING " + (ENDINGS.indexOf(endTitle) + 1) + " / " + ENDINGS.length, mid, 155, 20, "#a5a5b0");
     text(endTitle, mid, 225, 60);
     endText.forEach((line, i) => text(line, mid, 315 + i * 36, 24));
     if (chapter > 1) text("გადარჩენილი ადამიანები: " + endSaved, mid, 495, 28, YELLOW);
@@ -2546,7 +2546,7 @@ function drawTurnPhone(w, h) {
 }
 function drawPhoneSlots(w, mid) {
   box(0, -400, w, 1520, "#08080c");
-  text("აირჩიე ფაილი", mid, 42, 30);
+  text("CHOOSE A FILE", mid, 42, 30);
   button(w - 130, 18, 112, 48, "უკან", "Escape");
   for (let i = 0; i < SLOTS; i++) {
     const b = slotBox(i, w), save = slots[i], left = b.x + 118;
@@ -2557,7 +2557,7 @@ function drawPhoneSlots(w, mid) {
     text(slotWords(save), left, b.y + 30, 20, "#fff", "left", b.w - 130);
     text("დრო " + playTime(save.seconds) + "     სიკვდილი " + save.deaths, left, b.y + 60, 16, "#a5a5b0", "left", b.w - 130);
     text("გადარჩენილი " + slotSaved(save), left, b.y + 88, 16, "#a5a5b0", "left", b.w - 130);
-    text("ფინალი " + ENDINGS.filter(name => save.endings.includes(name)).length + " / " + ENDINGS.length, b.x + 24, b.y + 128, 16, YELLOW, "left", 110);
+    text("ENDINGS " + ENDINGS.filter(name => save.endings.includes(name)).length + " / " + ENDINGS.length, b.x + 24, b.y + 128, 16, YELLOW, "left", 110);
     ENDINGS.forEach((name, k) => box(b.x + 142 + k * 22, b.y + 121, 14, 14, save.endings.includes(name) ? YELLOW : "#3a3842"));
     const d = deleteBox(i, w), sure = deleting === i;
     box(d.x, d.y, d.w, d.h, sure ? "#b3261d" : "#34323c"); text(sure ? "წავშალო?" : "წაშლა", d.x + d.w / 2, d.y + d.h / 2, 17, "#fff", "center", d.w - 12);
@@ -2580,7 +2580,7 @@ function drawPhoneFilm(w, mid) {
 function drawPhoneShop(w, mid) {
   box(0, -400, w, 1520, "rgba(8,8,13,0.93)");
   const v = villageHere(), rows = shopRows();
-  text("მოვაჭრე: " + (v ? v.name : "გზა"), mid - 430, 30, 22, "#fff", "left", 400);
+  text("TRADER: " + (v ? v.name : "The road"), mid - 430, 30, 22, "#fff", "left", 400);
   text("ფული: " + kit.money, mid + 130, 30, 22, YELLOW);
   text(shopWords, mid, 70, 17, "#ccd9e6", "center", 860);
   if (!rows[0].person) text("შენთან არავინ არის.", mid - 430, 110, 17, "#a5a5b0", "left");
@@ -2601,7 +2601,7 @@ function drawPhoneNotes(w, mid) {
   const lines = Math.ceil(Math.min(26, survivors.length) / 2), most = Math.max(0, lines * 56 - 5 - (bottom - top));
   noteScroll = Math.max(0, Math.min(most, noteScroll));
   box(0, -400, w, 1520, night ? "rgba(5,5,12,0.96)" : "rgba(8,8,13,0.94)");
-  text(night ? "ღამე " + day + ": ვის მოკლავ?" : "ბლოკნოტი, დღე " + day, mid - 430, 32, 23, night ? "#ff6b5e" : "#fff", "left", 300);
+  text(night ? "NIGHT " + day + ": WHO DO YOU KILL?" : "NOTEBOOK, DAY " + day, mid - 430, 32, 23, night ? "#ff6b5e" : "#fff", "left", 300);
   text("ცოცხალია: " + survivors.length + (mystery.dead.length ? "     დაიღუპა: " + mystery.dead.slice(-4).join(", ") : ""), mid + 280, 32, 16, "#a5a5b0", "right", 400);
   const clues = mystery.clues.slice(-4);
   if (!clues.length) text(noClueWords(), mid - 430, 76, 17, "#ccd9e6", "left", 860);
@@ -2662,7 +2662,7 @@ function drawPhoneUI(w) {
   } else if (state === "intro") drawPhoneFilm(w, mid);
   else if (state === "ended") {
     box(0, -400, w, 1520, "rgba(8,8,13,0.88)");
-    if (ENDINGS.includes(endTitle)) text("ფინალი " + (ENDINGS.indexOf(endTitle) + 1) + " / " + ENDINGS.length, mid, 28, 17, "#a5a5b0");
+    if (ENDINGS.includes(endTitle)) text("ENDING " + (ENDINGS.indexOf(endTitle) + 1) + " / " + ENDINGS.length, mid, 28, 17, "#a5a5b0");
     text(endTitle, mid, 76, 50);
     endText.forEach((line, i) => text(line, mid, 136 + i * 31, 20));
     if (chapter > 1) text("გადარჩენილი ადამიანები: " + endSaved, mid, 320, 23, YELLOW);
