@@ -27,16 +27,16 @@ const ROCK_COUNT = 255, BULLET_SPEED = 18;
 
 // ---------- Dialogue: add your own lines here ----------
 let touch = matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 0 && /Android|iPhone|iPad|Mobile/.test(navigator.userAgent);      // true on a phone. A key or a mouse turns it off, a finger turns it on.
-const VERSION = "ვერსია 25";
+const VERSION = "ვერსია 26";
 
 const QUESTIONS = ["საიდან მოხვედი?", "ბოლოს როდის ჭამე?", "ყველაზე მეტად რა გენატრება?"];
 const NORMAL = [
   ["მდინარის ბანაკიდან. კლანჭები იატაკიდან ამოვიდნენ. გამოვიქეცი.",
    "ჩრდილოეთის ფერმიდან. იქ აღარაფერი იზრდება. არაფერი.",
-   "აღმოსავლეთის სანგარში ექიმი ვიყავი. ვიყავი. სანგარი აღარ არსებობს.",
+   "აღმოსავლეთის სანგრიდან. სამი თვე იქ ვიყავი. სანგარი აღარ არსებობს.",
    "მატარებლიდან გადმოვხტი. მატარებელი აღარ გაჩერებულა.",
    "ქალაქიდან. სარდაფში ოცდათორმეტნი ვიყავით. ახლა მარტო მე ვარ.",
-   "სკოლიდან. მზარეული ვიყავი. ქვაბი ახლაც თან მაქვს."],
+   "სკოლიდან. სპორტდარბაზში ვიმალებოდით. ზარი ისევ რეკავდა."],
   ["გუშინ. ნახევარი ქილა ლობიო. თავსახურიც ავლოკე.",
    "ორი დღის წინ... შენ ხომ არაფერი გაქვს?",
    "ჩექმის თასმები პურში გავცვალე. ღირდა.",
@@ -162,8 +162,9 @@ function makeAnswers(isRobot, normal = NORMAL, strange = STRANGE) {
 const PERSON = ["..hhhh..", ".hhhhhh.", ".hssssh.", ".sesses.", "..ssss..", ".cccccc.",
                 "cccccccc", "scccccc.", ".cccccc.", ".bb..bb.", ".bb..bb."];
 
+const JOB_COLOURS = { g: "#4d5a38", y: "#e0b234", k: "#54371f" };         // helmet, hard hat and leather
 function makePicture(map, coat, hair) {
-  const colours = { c: coat, h: hair, s: "#deae87", e: "#292426", b: "#292426", m: "#9ea8b3", d: "#454d57", r: "#ff2e1f", t: "#9c6b3c", w: "#e8e4da" };
+  const colours = { c: coat, h: hair, s: "#deae87", e: "#292426", b: "#292426", m: "#9ea8b3", d: "#454d57", r: "#ff2e1f", t: "#9c6b3c", w: "#e8e4da", ...JOB_COLOURS };
   const normal = document.createElement("canvas"), red = document.createElement("canvas");
   for (const [c, flash] of [[normal, false], [red, true]]) {
     c.width = map[0].length; c.height = map.length;
@@ -219,7 +220,7 @@ const emptyPixels = (wide, high) => Array.from({ length: high }, () => Array(wid
 
 // A person (or soldier, or child) whose skin tears open. cover says how much of the skin is still there, from 0 to 1.
 function tornPicture(map, coat = "#6e6040", hair = "#55492f", cover = 0.5) {
-  const skin = { c: coat, h: hair, s: "#deae87", e: "#292426", b: "#292426", w: "#e8e4da", r: "#b3261d", t: "#9c6b3c" };
+  const skin = { c: coat, h: hair, s: "#deae87", e: "#292426", b: "#292426", w: "#e8e4da", r: "#b3261d", t: "#9c6b3c", m: "#9ea8b3", ...JOB_COLOURS };
   const frames = [0, 1].map(frame => {
     const pixels = mirror(SKELETON).map(row => [...row].map(letter => METAL[letter] || null));
     for (let y = 0; y < 22; y++) for (let x = 0; x < 16; x++) {
@@ -235,8 +236,8 @@ function tornPicture(map, coat = "#6e6040", hair = "#55492f", cover = 0.5) {
 }
 
 // The third kind. Every part of the fight it loses more skin, and more legs come out of its back.
-function thirdPicture(coat, hair, part = 1) {
-  const torn = tornPicture(PERSON, coat, hair, [0, 0.62, 0.42, 0.16][part]);
+function thirdPicture(coat, hair, part = 1, map = PERSON) {
+  const torn = tornPicture(map, coat, hair, [0, 0.62, 0.42, 0.16][part]);
   const frames = [0, 1, 2, 3].map(frame => {
     const wide = 44, high = 40, limbs = emptyPixels(wide, high), middle = wide / 2;
     for (const side of part === 1 ? [1] : [-1, 1]) for (let i = 0; i < part; i++) {
@@ -447,6 +448,85 @@ let focus = null;                       // what the camera looks at during a sce
 const view = { x: 3, y: 0 };            // where the camera is
 let kid, monster, soldiers, bear, tracers, monsterTime = 0;
 let time = 0;          // only counts while playing
+// ============================================================
+// JOBS: everyone is good at one thing. It works while a real human walks with you or sits in your car.
+// Robots say that they have a job too, but they never do it. That is a clue!
+// ============================================================
+const HEAL_WAIT = 1, COOK_HEALTH = 15, COOK_STEW = 10, GUNSMITH_SPEED = 0.75, SCRAP = 3, HUNTER_EYES = 18, JOB_DOUBT = 20;      // change these to make a job stronger or weaker
+const JOBS = {
+  doctor: { name: "ექიმი", does: "ნელ-ნელა გკურნავს", room: "hospital",
+    says: ["ექიმი ვარ. ჩანთაში სახვევები ჯერ კიდევ მაქვს.", "ექიმი ვარ. თუ დაჭრილი ხარ, გიმკურნალებ."],
+    doubt: "მაგრამ შენთვის ჯერ არ უმკურნალია.",
+    map: ["..hhhh..", ".hhhhhh.", ".hssssh.", ".sesses.", "..ssss..", ".cwrwcc.", "ccrrrccc", "scwrwcc.", ".cccccc.", ".bb..bb.", ".bb..bb."] },
+  soldier: { name: "ჯარისკაცი", does: "რობოტებს ესვრის", room: "hall",
+    says: ["ჯარისკაცი ვარ. შაშხანა მაქვს და სროლაც ვიცი.", "ჯარისკაცი ვარ. ჩემი რაზმიდან მარტო მე დავრჩი."],
+    doubt: "მაგრამ ერთხელაც არ გაუსვრია.",
+    map: ["..gggg..", ".gggggg.", ".hssssh.", ".sesses.", "..ssss..", ".ckcccc.", "ccckcccc", "scccckc.", ".ccccck.", ".bb..bb.", ".bb..bb."] },
+  mechanic: { name: "მექანიკოსი", does: "მანქანას ამაგრებს და ჯართში ფულს პოულობს", room: "power",
+    says: ["მექანიკოსი ვარ. ჯართისგან ყველაფერს გავაკეთებ.", "მექანიკოსი ვარ. მანქანა გაქვს? კარგი მანქანა არ იკარგება."],
+    doubt: "მაგრამ ჯართისთვის არც შეუხედავს.",
+    map: ["..yyyy..", ".yyyyyyy", ".hssssh.", ".sesses.", "..ssss..", ".cccccc.", "cccccccc", "mcccccc.", "mcccccc.", ".bb..bb.", ".bb..bb."] },
+  cook: { name: "მზარეული", does: "მეტ სიცოცხლეს გაძლევს", room: "kitchen",
+    says: ["მზარეული ვარ. ქვიშისგანაც კი წვნიანს მოვხარშავ.", "მზარეული ვარ. ქვაბი ახლაც თან მაქვს."],
+    doubt: "მაგრამ ჯერ არაფერი მოუხარშავს.",
+    map: [".wwwwww.", ".wwwwww.", ".hssssh.", ".sesses.", "..ssss..", ".cccccc.", "ccwwwwcc", "scwwwwc.", ".cwwwwc.", ".bb..bb.", ".bb..bb."] },
+  hunter: { name: "მონადირე", does: "ქვიშაში დამალულ კლანჭებს გაჩვენებს", room: "books",
+    says: ["მონადირე ვარ. კლანჭებს ქვიშის ქვეშაც ვამჩნევ.", "მონადირე ვარ. კვალს ყოველთვის ვპოულობ."],
+    doubt: "მაგრამ ჯერ ერთი კლანჭიც არ უპოვია.",
+    map: ["..kkkk..", "kkkkkkkk", ".hssssh.", ".sesses.", "..ssss..", ".cccccc.", "cccccccc", "scccccc.", ".kkkkkk.", ".bb..bb.", ".bb..bb."] },
+  gunsmith: { name: "მეიარაღე", does: "შენს იარაღს აჩქარებს", room: "storage",
+    says: ["მეიარაღე ვარ. შენს იარაღს უკეთ ავაწყობ.", "მეიარაღე ვარ. ეგ პისტოლეტი ვინ გაგიფუჭა?"],
+    doubt: "მაგრამ შენს იარაღს არც შეხებია.",
+    map: ["..hhhh..", ".hhhhhh.", ".hssssh.", ".sesses.", "..ssss..", ".cckkcc.", "cckkkkcc", "sckkkkc.", ".ckkkkc.", ".bb..bb.", ".bb..bb."] }
+};
+// People from old save files have no job yet, so their name decides. It is always the same job.
+const jobOf = p => p.lena || p.wounded ? "soldier" : JOBS[p.job] ? p.job : Object.keys(JOBS)[[...p.name].reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % 6];
+const jobName = p => JOBS[jobOf(p)].name;
+const nameAndJob = p => p.name + ", " + jobName(p);
+const helper = job => chapter === 2 ? survivors.find(s => s.following && !s.isRobot && jobOf(s) === job) : undefined;      // the real one, not a robot
+const greeting = s => "არ მესროლო! მე " + s.name + " მქვია. " + JOBS[jobOf(s)].says[s.name.length % 2];
+const personPicture = p => p.lena ? soldierPicture : p.wounded ? woundedPicture : makePicture(JOBS[jobOf(p)].map, p.coat, p.hair);
+const gunSpeed = () => helper("gunsmith") ? GUNSMITH_SPEED : 1;
+const carHurt = amount => helper("mechanic") ? Math.ceil(amount / 2) : amount;
+const fitHealth = () => { player.health = Math.min(player.health, maxHealth()); };             // the cook has left
+const teamWords = () => {                                                                       // what the people with you say they are
+  const jobs = [...new Set(survivors.filter(s => s.following && !s.lena).map(jobName))];
+  return jobs.length ? "გუნდი: " + jobs.join(", ") : "";
+};
+let healTime = 0, floats = [];
+function floatWords(words, thing, colour) { floats.push({ words, colour, x: thing.x + rand(-0.2, 0.2), y: thing.y - 1, born: clock() }); }
+function updateJobs(dt) {
+  fitHealth();
+  const doctor = helper("doctor");
+  healTime = doctor && player.health < maxHealth() ? healTime + dt : 0;
+  if (healTime >= HEAL_WAIT) { healTime = 0; player.health++; if (!car.driving) floatWords("+1", doctor, "#8fe08f"); }
+  // Lena notices people who never do their job
+  if (time < messageUntil || enemiesNear() || !survivors.some(s => s.lena && s.following)) return;
+  const fake = survivors.find(s => s.following && s.isRobot && !s.doubted && time > (s.trustedAt || 0) + JOB_DOUBT);
+  if (fake) { fake.doubted = true; sounds.talk(); showMessage("ლენა: „" + fake.name + " ამბობს, რომ " + jobName(fake) + "ა. " + JOBS[jobOf(fake)].doubt + "“"); }
+}
+function findScrap(robot) {                                                                     // the mechanic turns broken robots into money
+  if (car.driving || !helper("mechanic")) return;
+  kit.money += SCRAP; floatWords("+" + SCRAP + " ფული", robot, YELLOW);
+}
+function drawFloats() {
+  floats = floats.filter(f => clock() - f.born < 1);
+  ctx.font = "bold 0.42px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
+  for (const f of floats) { const age = clock() - f.born; ctx.globalAlpha = 1 - age; ctx.fillStyle = f.colour; ctx.fillText(f.words, f.x, f.y - age * 0.8); }
+  ctx.globalAlpha = 1;
+}
+// The hunter sees claws that hide in the sand. In the car, he sees rocks in the dark.
+function drawHunterMarks() {
+  if (!helper("hunter")) return;
+  const size = Math.sin(clock() * 5) * 0.08;
+  const things = car.driving ? rocks.filter(r => r.x > car.x + 3 && r.x < car.x + 24 && Math.abs(r.y - car.y) < 4) : claws.filter(c => !c.awake && dist(c, player) < HUNTER_EYES);
+  for (const t of things) {
+    const big = (car.driving ? t.r + 0.25 : 0.6) + size;
+    ctx.strokeStyle = car.driving ? "rgba(255,210,90,0.75)" : "rgba(255,90,70,0.9)"; ctx.lineWidth = 0.08; ctx.beginPath(); ctx.arc(t.x, t.y, big, 0, Math.PI * 2); ctx.stroke();
+    if (!car.driving) poly("rgba(255,90,70,0.9)", [t.x - 0.28, t.y - 1.35 + size], [t.x + 0.28, t.y - 1.35 + size], [t.x, t.y - 0.9 + size]);
+  }
+}
+
 let player, survivors, claws, rocks, patches, bullets;
 let talkingTo = null, lastAnswer = "", message = "", messageUntil = 0;
 let endTitle = "", endText = [], humansKilled = 0;
@@ -456,7 +536,7 @@ function buildWorld(startChapter = 1, road = null) {
   savedRoad = road;
   kit = road ? loadKit(road.kit) : newKit();
   const startX = chapter === 1 ? 3 : road ? VILLAGE_X[road.village - 1] : CAMP_X + 4;
-  time = 0; humansKilled = 0; bits = []; wrecks = []; message = ""; bullets = []; talkingTo = null; car = newCar(); worstLevel = 0;
+  time = 0; humansKilled = 0; bits = []; wrecks = []; floats = []; message = ""; bullets = []; talkingTo = null; car = newCar(); worstLevel = 0;
   nextHeartbeat = 0; nextStep = 0; nextTick = 1; nextDoorMessage = 0;
   player = { x: startX, y: 0, r: 0.45, health: maxHealth(), nextShot: 0, flash: 0, aim: 0,
              picture: makePicture(PERSON, "#4d6b4d", "#334233") };
@@ -480,18 +560,19 @@ function buildWorld(startChapter = 1, road = null) {
   survivors = [];
   const roads = [CAMP_X, ...VILLAGE_X.slice(0, -1)];
   for (const from of roads) {
+    const jobs = shuffle(Object.keys(JOBS));          // five different jobs on every 100 metres
     shuffle([true, false, false, false, Math.random() < 0.6]).forEach((isRobot, i) => {
       const x = from + 14 + i * 17 + rand(-3, 3), coat = pick(coats), hairColour = pick(hair);
       if (x < startX) return;                         // you already walked past this part
-      const name = names.pop();
-      survivors.push({ x, y: rand(-6, 6), r: 0.45, name, isRobot, answers: makeAnswers(isRobot),
+      const name = names.pop(), job = jobs[i];
+      survivors.push({ x, y: rand(-6, 6), r: 0.45, name, job, isRobot, answers: makeAnswers(isRobot),
         health: isRobot ? 5 : 1, following: false, revealed: false, revealTime: 0, nextHit: 0, flash: 0,
-        coat, hair: hairColour, picture: makePicture(PERSON, coat, hairColour) });
+        coat, hair: hairColour, picture: makePicture(JOBS[job].map, coat, hairColour) });
     });
   }
   const reallyRobot = Math.random() < 0.5;
   if (WOUNDED_X > startX) survivors.push({
-    x: WOUNDED_X, y: pick([-1, 1]) * rand(3.5, 7), r: 0.45, name: "ანტონი", wounded: true, helped: false, met: false,
+    x: WOUNDED_X, y: pick([-1, 1]) * rand(3.5, 7), r: 0.45, name: "ანტონი", job: "soldier", wounded: true, helped: false, met: false,
     isRobot: reallyRobot, answers: makeAnswers(reallyRobot, WOUNDED_NORMAL, WOUNDED_STRANGE), nextCall: 0, nextShot: 0,
     health: reallyRobot ? 7 : 1, following: false, revealed: false, revealTime: Infinity, nextHit: 0, flash: 0,
     picture: woundedPicture
@@ -503,13 +584,13 @@ function buildWorld(startChapter = 1, road = null) {
     waiting.forEach(p => {
       if (p.lena) { addLena(p.x, p.y); survivors[survivors.length - 1].following = false; return; }
       survivors.push({ ...p, r: 0.45, health: p.isRobot ? (p.wounded ? 7 : 5) : 1, following: false, revealed: false, revealTime: Infinity,
-        met: true, called: true, nextCall: 0, nextHit: 0, nextShot: 1, flash: 0, picture: p.wounded ? woundedPicture : makePicture(PERSON, p.coat, p.hair) });
+        met: true, called: true, nextCall: 0, nextHit: 0, nextShot: 1, flash: 0, picture: personPicture(p) });
     });
     road.people.forEach((p, i) => {
       const x = player.x - 1.5 - i * 0.6, y = i % 2 ? 1.2 : -0.6;
       if (p.lena) { addLena(x, y); return; }
       survivors.push({ ...p, x, y, r: 0.45, health: p.isRobot ? 5 : 1, following: true, revealed: false, revealTime: p.patient ? Infinity : rand(6, 14),
-        helped: true, met: true, gaveMedkit: true, nextCall: 0, nextHit: 0, nextShot: 1, flash: 0, picture: p.wounded ? woundedPicture : makePicture(PERSON, p.coat, p.hair) });
+        helped: true, met: true, gaveMedkit: true, nextCall: 0, nextHit: 0, nextShot: 1, flash: 0, picture: personPicture(p) });
     });
   }
   const nearSurvivor = (p, d) => survivors.some(s => dist(s, p) < d);
@@ -535,6 +616,7 @@ function buildWorld(startChapter = 1, road = null) {
     claws.push(claw);
   }
   [...survivors, ...claws].forEach(hitWorld);              // nobody starts inside something solid
+  player.health = maxHealth();                             // again, because now the cook is here too
 }
 
 function showMessage(text) { message = text; messageUntil = time + 4; }
@@ -563,7 +645,9 @@ const TIPS = [
   "თუ კლანჭი კანკალებს და კივის, გვერდზე გადადი. ის გადახტომას აპირებს.",
   "ბოლო სოფლის შემდეგ არავინ ცხოვრობს. ხალხი მანამდე გადაარჩინე.",
   "ბუნკერში ადამიანები არასდროს იტყუებიან. იტყუება მხოლოდ რობოტი.",
-  "თუ ორი ამბობს, რომ ერთად იყვნენ, ორივე ადამიანია."
+  "თუ ორი ამბობს, რომ ერთად იყვნენ, ორივე ადამიანია.",
+  "ექიმი, რომელიც არ გკურნავს, შეიძლება ექიმი საერთოდ არ იყოს.",
+  "ყველას თავისი საქმე აქვს. დაფიქრდი, ვინ დატოვო სოფელში და ვინ წაიყვანო."
 ];
 
 function emptyList() { return Array(SLOTS).fill(null); }
@@ -572,6 +656,7 @@ function loadSlots() {
     const saved = JSON.parse((localStorage.getItem(SAVE_KEY) || "null").replace(/"([A-Z][a-z]+)"/g, (all, name) => OLD_NAMES[name] ? `"${OLD_NAMES[name]}"` : all));
     if (!Array.isArray(saved)) return emptyList();
     for (const person of saved.flatMap(save => [...(save?.road?.people || []), ...(save?.road?.waiting || [])])) {
+      if (!person.job && /(ექიმი|მზარეული) ვიყავი/.test((person.answers || []).join(""))) person.job = /ექიმი ვიყავი/.test(person.answers.join("")) ? "doctor" : "cook";      // they already told you
       if (!/[a-z]/i.test((person.answers || []).join(""))) continue;      // English answers from an old save
       person.answers = person.lena ? LENA_ANSWERS : person.wounded ? makeAnswers(person.isRobot, WOUNDED_NORMAL, WOUNDED_STRANGE) : makeAnswers(person.isRobot);
     }
@@ -792,7 +877,7 @@ function addLena(x, y) {
     health: 1, following: true, revealed: false, revealTime: Infinity, nextHit: 0, nextShot: time + 1, flash: 0, picture: soldierPicture });
 }
 // Soldiers shoot at the closest enemy.
-function shootForYou(s) { if (s.following) shootNearest(s, 7, 1.5); }
+function shootForYou(s) { if (s.following) shootNearest(s, 7, s.lena || s.wounded ? 1.5 : 1.9); }
 function shootNearest(s, range, wait) {
   if (time < s.nextShot) return;
   const enemies = [...claws.filter(c => c.awake), ...survivors.filter(o => o.revealed)].filter(e => dist(e, s) < range);
@@ -824,7 +909,7 @@ function helpWounded(s) {
   showMessage("შენს სახვევებს ხარჯავ. ანტონი შაშხანას იღებს. ის შენს მტრებს ესვრის.");
 }
 function reveal(s, words = s.name + " რობოტი იყო! ესროლე!") {
-  s.revealed = true; s.following = false; s.picture = s.wounded ? woundedRobotPicture : tornPicture(PERSON, s.coat, s.hair, rand(0.35, 0.6)); s.nextHit = time + 0.6;
+  s.revealed = true; s.following = false; s.picture = s.wounded ? woundedRobotPicture : tornPicture(JOBS[jobOf(s)].map, s.coat, s.hair, rand(0.35, 0.6)); s.nextHit = time + 0.6;
   sounds.reveal(); actCard = null; sparks(s, 22); smoke(s, 6); shakeScreen(0.6);
   showMessage(words);
 }
@@ -890,7 +975,7 @@ function drawWeapon() {
 function shoot() {
   if (time < player.nextShot) return;
   const gun = GUNS[kit.gun];
-  player.nextShot = time + gun.wait; learned.shoot = true;
+  player.nextShot = time + gun.wait * gunSpeed(); learned.shoot = true;
   if (gun.reach) { swingKnife(gun); return; }
   sounds.shoot();
   for (let i = 0; i < gun.bullets; i++) {
@@ -922,12 +1007,13 @@ function update(dt) {
   updateStory(dt);
   if (state !== "playing") return;
   updateVillages(dt);
+  updateJobs(dt);
 
   let place = 0;
   for (const s of survivors) {
     const d = dist(s, player);
     if (s.wounded) updateWounded(s);
-    if (s.wounded || s.soldier) shootForYou(s);
+    if (!s.isRobot && jobOf(s) === "soldier") shootForYou(s);
     if (s.revealed) {
       if (slide(s, dt)) continue;
       walkAround(s, player, 4.2, dt);
@@ -987,7 +1073,7 @@ const GUNS = {
 const GUN_ORDER = ["pistol", "shotgun", "knife"];
 const SHOP = [
   { name: "Fresh bread", words: () => "Run faster (" + kit.bread + " / 3)", price: 30, full: () => kit.bread >= 3, buy() { kit.bread++; } },
-  { name: "Meat stew", words: () => "+25 health (" + kit.stew + " / 4)", price: 40, full: () => kit.stew >= 4, buy() { kit.stew++; player.health += 25; } },
+  { name: "Meat stew", words: () => "+" + stewHealth() + " health (" + kit.stew + " / 4)", price: 40, full: () => kit.stew >= 4, buy() { kit.stew++; player.health += stewHealth(); } },
   { name: "Medkit", words: () => (touch ? "Heals 50" : "Press H to heal 50") + " (you have " + kit.medkits + ")", price: 20, full: () => kit.medkits >= 9, buy() { kit.medkits++; } },
   { name: "Shotgun", words: () => "4 bullets at once, only works up close", price: 80, full: () => kit.guns.includes("shotgun"), buy() { kit.guns.push("shotgun"); kit.gun = "shotgun"; } },
   { name: "Knife", words: () => "Very fast swings that push enemies back", price: 50, full: () => kit.guns.includes("knife"), buy() { kit.guns.push("knife"); kit.gun = "knife"; } }
@@ -1006,7 +1092,8 @@ function loadKit(saved) {
 }
 const copy = thing => JSON.parse(JSON.stringify(thing));
 let kit = newKit(), villages = [], shopPick = 0, shopWords = "", savedRoad = null;
-const maxHealth = () => 100 + 25 * kit.stew;
+const stewHealth = () => 25 + (helper("cook") ? COOK_STEW : 0);             // the cook makes better stew
+const maxHealth = () => 100 + stewHealth() * kit.stew + (helper("cook") ? COOK_HEALTH : 0);
 const playerSpeed = () => PLAYER_SPEED + 0.6 * kit.bread;
 
 function makeVillages(settled = []) {
@@ -1018,7 +1105,7 @@ function makeVillages(settled = []) {
   }));
 }
 function settle(p, x) {
-  return { ...p, r: 0.45, x: x + rand(-5, 5), y: rand(2, 8), flash: 0, wait: rand(0, 3), goal: null, picture: p.wounded ? woundedPicture : makePicture(PERSON, p.coat, p.hair) };
+  return { ...p, r: 0.45, x: x + rand(-5, 5), y: rand(2, 8), flash: 0, wait: rand(0, 3), goal: null, picture: personPicture(p) };
 }
 const villageHere = () => villages.find(v => Math.abs(v.x - player.x) < 9);
 const traderInReach = () => { const v = chapter === 2 && villageHere(); return v && dist(v.trader, player) < 2.6 ? v : null; };
@@ -1047,11 +1134,11 @@ function updateVillages(dt) {
 function saveRoad(number) {
   savedRoad = copy({
     village: number, kit, humansKilled,
-    people: survivors.filter(s => s.following).map(({ name, isRobot, wounded, lena, coat, hair, answers, revealTime }) =>
-      ({ name, isRobot, wounded: !!wounded, lena: !!lena, coat, hair, answers, patient: revealTime === Infinity })),
-    waiting: survivors.filter(s => !s.following && !s.revealed && (s.x < VILLAGE_X[number - 1] || number === VILLAGE_X.length)).map(({ name, isRobot, wounded, helped, lena, coat, hair, answers, gaveMedkit, x, y }) =>
-      ({ name, isRobot, wounded: !!wounded, helped: !!helped, lena: !!lena, coat, hair, answers, gaveMedkit: !!gaveMedkit, x, y })),
-    settled: villages.flatMap((v, i) => v.people.map(({ name, wounded, coat, hair }) => ({ name, wounded: !!wounded, coat, hair, village: i })))
+    people: survivors.filter(s => s.following).map(({ name, job, isRobot, wounded, lena, coat, hair, answers, revealTime }) =>
+      ({ name, job, isRobot, wounded: !!wounded, lena: !!lena, coat, hair, answers, patient: revealTime === Infinity })),
+    waiting: survivors.filter(s => !s.following && !s.revealed && (s.x < VILLAGE_X[number - 1] || number === VILLAGE_X.length)).map(({ name, job, isRobot, wounded, helped, lena, coat, hair, answers, gaveMedkit, x, y }) =>
+      ({ name, job, isRobot, wounded: !!wounded, helped: !!helped, lena: !!lena, coat, hair, answers, gaveMedkit: !!gaveMedkit, x, y })),
+    settled: villages.flatMap((v, i) => v.people.map(({ name, job, wounded, coat, hair }) => ({ name, job, wounded: !!wounded, coat, hair, village: i })))
   });
   saveGame({ chapter: 2, road: savedRoad });
 }
@@ -1064,7 +1151,7 @@ function openShop() { learned.trade = true; state = "shop"; shopPick = 0; shopWo
 function shopRows() {
   const count = survivors.filter(s => s.following).length, gap = Math.min(62, 386 / Math.max(1, Math.min(9, count)));      // for phones
   const people = survivors.filter(s => s.following).slice(0, 9).map((s, i) => ({
-    person: s, ...(touch ? { x: -430, y: 90 + i * gap, w: 385, h: gap - 5 } : { x: -410, y: 205 + i * 42, w: 360, h: 38 }), name: s.name, words: s.lena ? "შენთან რჩება" : "აქ დატოვება: +" + REWARD, off: !!s.lena
+    person: s, ...(touch ? { x: -430, y: 90 + i * gap, w: 385, h: gap - 5 } : { x: -410, y: 205 + i * 42, w: 360, h: 38 }), name: nameAndJob(s), words: s.lena ? "შენთან რჩება" : "აქ დატოვება: +" + REWARD, off: !!s.lena
   }));
   const things = SHOP.map((item, i) => ({
     item, ...(touch ? { x: -30, y: 90 + i * 77, w: 460, h: 71 } : { x: -10, y: 205 + i * 66, w: 420, h: 60 }), name: item.name, words: item.words(), off: item.full() || kit.money < item.price
@@ -1091,7 +1178,7 @@ function useShopRow(row) {
   survivors = survivors.filter(other => other !== s);
   v.people.push(settle(s, v.x));
   kit.money += REWARD; kit.rescued++;
-  shopWords = s.name + " ადამიანია და ახლა აქ სახლი აქვს. +" + REWARD + " ფული!";
+  shopWords = s.name + " ადამიანია და ახლა აქ სახლი აქვს. +" + REWARD + " ფული!" + (helper(jobOf(s)) ? "" : " " + jobName(s) + " აღარ გყავს."); fitHealth();
   sounds.coins(); saveHere();
 }
 function saveHere() { const v = villageHere(); if (v) saveRoad(villages.indexOf(v) + 1); }
@@ -1146,7 +1233,7 @@ function drawVillage(v, at) {
 function drawVillageNames(v) {
   ctx.textAlign = "center"; ctx.fillStyle = "#fff"; ctx.font = "0.5px sans-serif"; ctx.fillText(v.name, v.x, -5.25);
   ctx.font = "0.42px sans-serif";
-  v.people.forEach(p => { if (dist(p, player) < 3) ctx.fillText(p.name, p.x, p.y - 0.95); });
+  v.people.forEach(p => { if (dist(p, player) < 3) ctx.fillText(nameAndJob(p), p.x, p.y - 0.95); });
   if (state === "playing" && dist(v.trader, player) > 2.6) {
     const y = -6.2 + Math.sin(performance.now() / 200) * 0.15; ctx.fillStyle = YELLOW;
     ctx.beginPath(); ctx.moveTo(v.x - 0.35, y); ctx.lineTo(v.x + 0.35, y); ctx.lineTo(v.x, y + 0.5); ctx.fill();
@@ -1171,7 +1258,7 @@ function drawShop(w, mid) {
       text(row.name, x + 18, row.y + 20, 20, colour, "left"); text(row.words, x + 18, row.y + 43, 15, "#a5a5b0", "left");
       text(row.item.full() ? "OWNED" : String(row.item.price), x + row.w - 16, row.y + 30, 20, row.off ? "#77777f" : YELLOW, "right");
     } else {
-      text(row.name, x + 18, row.y + row.h / 2, 19, colour, "left"); text(row.words, x + row.w - 16, row.y + row.h / 2, 16, row.off || row.close ? "#a5a5b0" : YELLOW, "right");
+      text(row.name, x + 18, row.y + row.h / 2, 19, colour, "left", row.person ? 176 : Infinity); text(row.words, x + row.w - 16, row.y + row.h / 2, 16, row.off || row.close ? "#a5a5b0" : YELLOW, "right");
     }
   });
 }
@@ -1284,14 +1371,15 @@ function updateDrive(dt) {
   if (lena) { lena.x = car.x + 0.1; lena.y = car.y - 0.6; }
 
   updateStory(dt);                                     // lets the lines from the guns fade
-  if (lena) shootNearest(lena, 12, 0.2);
-  else if (keys.KeyF || mouse.held) shootNearest(player, 12, 0.25);
-  back.filter(s => s.wounded).forEach(s => shootNearest(s, 9, 1.2));       // Anton helps too
+  if (lena) shootNearest(lena, 12, 0.2 * gunSpeed());
+  else if (keys.KeyF || mouse.held) shootNearest(player, 12, 0.25 * gunSpeed());
+  back.filter(s => !s.isRobot && jobOf(s) === "soldier").forEach(s => shootNearest(s, 9, s.wounded ? 1.2 : 1.6));       // Anton and the other soldiers help too
+  updateJobs(dt);
 
   for (const rock of rocks) {
     if (Math.abs(rock.x - car.x) < 1.7 + rock.r * 0.7 && Math.abs(rock.y - car.y) < 0.75 + rock.r * 0.7) {
       rock.broken = true; car.speed *= 0.3; car.shake = time + 0.35;
-      sounds.crash(); sparks(rock, 16, ["#8d8578", "#5c564e"], 6, 0.6, 0.16); hurtPlayer(12);
+      sounds.crash(); sparks(rock, 16, ["#8d8578", "#5c564e"], 6, 0.6, 0.16); hurtPlayer(carHurt(12));
       if (state !== "playing") return;
     }
   }
@@ -1315,7 +1403,7 @@ function updateDrive(dt) {
     if (!c.holding && d > 0.5) { moveTowards(c, goal, c.x > car.x + 2 ? 4 : c.speed, dt); continue; }
     if (!c.holding) { c.holding = true; c.nextBite = time + 0.6; sounds.scream(c); }
     c.x = goal.x; c.y = goal.y;                        // it holds on to the car
-    if (time >= c.nextBite) { c.nextBite = time + 0.9; car.shake = time + 0.1; hurtPlayer(HUNTER_BITE); if (state !== "playing") return; }
+    if (time >= c.nextBite) { c.nextBite = time + 0.9; car.shake = time + 0.1; hurtPlayer(carHurt(HUNTER_BITE)); if (state !== "playing") return; }
   }
   claws = claws.filter(c => c.health > 0 && c.x > car.x - 30);
 
@@ -1457,8 +1545,8 @@ function currentJob() {
 
 // ---------- Saving ----------
 // People are saved as simple facts. Their pictures are drawn again when you load.
-function packPeople(list) { return list.map(({ name, isRobot, wounded, lena, coat, hair }) => ({ name, isRobot: !!isRobot, wounded: !!wounded, lena: !!lena, coat, hair })); }
-const pictureOf = p => p.lena ? soldierPicture : p.wounded ? woundedPicture : makePicture(PERSON, p.coat, p.hair);
+function packPeople(list) { return list.map(({ name, job, isRobot, wounded, lena, coat, hair }) => ({ name, job, isRobot: !!isRobot, wounded: !!wounded, lena: !!lena, coat, hair })); }
+const pictureOf = personPicture;
 function saveBunker() {
   bunkerSave = copy({ day, stage, humansKilled, kit, mystery, people: packPeople(survivors) });
   saveGame({ chapter: 3, bunker: bunkerSave });
@@ -1627,8 +1715,9 @@ function drawNotes(w, mid) {
     if (row.nobody) { text(night ? "ამაღამ არავის მოვკლავ" : "ბლოკნოტის დახურვა  (N)", mid, row.y + 17, 18, "#fff"); return; }
     const p = row.person, sure = active && night && noteSure, [know, colour] = whatWeKnow(p), marked = mystery.suspects.includes(p.name);
     ctx.imageSmoothingEnabled = false; ctx.drawImage(p.picture.normal, x + 10, row.y + 2, 21, 29);
-    text(sure ? "მოვკლა " + p.name + "? კიდევ დააჭირე." : p.name, x + 42, row.y + 17, 17, marked ? "#ff6b5e" : "#fff", "left", sure ? 370 : 78);
+    text(sure ? "მოვკლა " + p.name + "? კიდევ დააჭირე." : p.name, x + 42, row.y + (sure || p.lena ? 17 : 10.5), sure || p.lena ? 17 : 15, marked ? "#ff6b5e" : "#fff", "left", sure ? 370 : 78);
     if (sure) return;
+    if (!p.lena) text(jobName(p), x + 42, row.y + 25, 12, "#bff0c6", "left", 78);
     if (p.lena) text("შენი მეგობარი", x + 126, row.y + 17, 14, "#ccd9e6", "left");
     else { text("თმა: " + hairOf(p)[0], x + 124, row.y + 9.5, 13, "#ccd9e6", "left"); text("ქურთუკი: " + coatOf(p)[0], x + 124, row.y + 24, 13, "#ccd9e6", "left", 168); }
     text(know, x + row.w - 10, row.y + 17, 14, colour, "right", 126);
@@ -1675,7 +1764,7 @@ function startFight(robot) {
   view.x = 20; view.y = 13;
   playLines([[robot.name, "არ გძინავს. სამწუხაროა."], [robot.name, "სისხლდენა ვისწავლეთ. ტირილი ვისწავლეთ. შენ მაინც მიპოვე."]], () => {
     reveal(robot, robot.name + " მესამე სახეობაა! გაანადგურე!");
-    robot.picture = thirdPicture(robot.coat, robot.hair);
+    robot.picture = thirdPicture(robot.coat, robot.hair, 1, JOBS[jobOf(robot)].map);
   });
 }
 function winMystery(name) {
@@ -1698,7 +1787,7 @@ function callClaws(count) {
 function updateBoss(s, dt) {
   const part = bossPart(s), d = dist(s, player);
   if (part > (s.part || 1)) {                                  // it gets worse
-    s.part = part; s.picture = thirdPicture(s.coat, s.hair, part); s.angryUntil = time + 1; s.chargeUntil = 0;
+    s.part = part; s.picture = thirdPicture(s.coat, s.hair, part, JOBS[jobOf(s)].map); s.angryUntil = time + 1; s.chargeUntil = 0;
     sounds.reveal(); showMessage(BOSS_WORDS[part]); callClaws(BOSS_CLAWS);
   }
   if (time < s.angryUntil) return;
@@ -1772,7 +1861,7 @@ function updateBunker(dt) {
     }
     pushOut(s, player); hitWalls(s);                          // people make room for you
     if (s.wait > 0) { s.wait -= dt; continue; }
-    if (!s.goal) { s.goal = freeSpot(ROOMS[pick(Object.keys(ROOMS))]); s.walkEnds = time + 60; }
+    if (!s.goal) { s.goal = freeSpot(ROOMS[Math.random() < 0.5 && !s.lena ? JOBS[jobOf(s)].room : pick(Object.keys(ROOMS))]); s.walkEnds = time + 60; }
     moveTowards(s, indoorStep(s, s.goal), 1.8, dt); hitWalls(s);
     if (dist(s, s.goal) < 0.2 || time > s.walkEnds) { s.goal = null; s.wait = rand(4, 14); }
   }
@@ -1875,7 +1964,7 @@ function drawBunkerWorld(w, h) {
       ctx.fillStyle = YELLOW; ctx.beginPath(); ctx.moveTo(place.x - 0.35, y); ctx.lineTo(place.x + 0.35, y); ctx.lineTo(place.x, y + 0.5); ctx.fill();
     }
     ctx.font = "0.42px sans-serif"; ctx.textAlign = "center";
-    survivors.forEach(s => { if (!s.revealed && dist(s, player) < 4) { ctx.fillStyle = mystery.suspects.includes(s.name) ? "#ff6b5e" : "#fff"; ctx.fillText(s.name, s.x, s.y - 0.95); } });
+    survivors.forEach(s => { if (!s.revealed && dist(s, player) < 4) { ctx.fillStyle = mystery.suspects.includes(s.name) ? "#ff6b5e" : "#fff"; ctx.fillText(s.lena ? s.name : nameAndJob(s), s.x, s.y - 0.95); } });
   }
   ctx.restore();
 }
@@ -1972,7 +2061,7 @@ function press(code, key = "") {
       return;
     }
     const s = survivorInReach() || friendInReach();
-    if (code === "KeyE" && s) { talkingTo = s; s.met = true; lastAnswer = chapter === 3 ? (day === 1 ? "გამარჯობა. გადავრჩით!" : pick(["რისი გაგება გინდა?", "მე არ ვიყავი.", "ამაზე ფიქრს ვერ ვწყვეტ."])) : s.following ? "რა მოხდა? რატომ გავჩერდით?" : s.wounded ? "დამეხმარე... ფეხი. სიარული არ შემიძლია. აქ ნუ დამტოვებ." : "გთხოვ... არ მესროლო. მე " + s.name + " მქვია."; state = "talking"; sounds.talk(); }
+    if (code === "KeyE" && s) { talkingTo = s; s.met = true; lastAnswer = chapter === 3 ? (day === 1 ? "გამარჯობა. გადავრჩით!" : pick(["რისი გაგება გინდა?", "მე არ ვიყავი.", "ამაზე ფიქრს ვერ ვწყვეტ."])) : s.following ? "რა მოხდა? რატომ გავჩერდით?" : s.wounded ? "დამეხმარე... ფეხი. სიარული არ შემიძლია. აქ ნუ დამტოვებ." : greeting(s); state = "talking"; sounds.talk(); }
   }
   else if (state === "shop") shopKeys(code);
   else if (state === "notes") noteKeys(code);
@@ -1986,16 +2075,16 @@ function press(code, key = "") {
     else if (code === "KeyT") {
       // Robots give a medkit too, so the gift is not a clue!
       const s = talkingTo;
-      s.following = true;
+      s.following = true; s.trustedAt = time;
       sounds.trust();
       if (s.wounded) s.gaveMedkit = true;            // he has nothing left to give
       s.revealTime = s.wounded || Math.random() < 0.5 ? Infinity : time + rand(6, 14);
       if (!s.gaveMedkit) player.health = Math.min(maxHealth(), player.health + 30);
-      showMessage(s.name + (s.gaveMedkit ? " ისევ შენთან ერთადაა." : " გემატება და წამალს გიყოფს. +30 სიცოცხლე"));
+      showMessage(s.name + (s.gaveMedkit ? " ისევ შენთან ერთადაა." : " გემატება და ამბობს, რომ " + jobName(s) + "ა. +30 სიცოცხლე"));
       s.gaveMedkit = true;
       state = "playing";
     } else if (key === "q" || code === "KeyQ") {
-      if (talkingTo.following) { talkingTo.following = false; showMessage(toName(talkingTo.name) + " ეუბნები, რომ აქ დარჩეს."); }
+      if (talkingTo.following) { talkingTo.following = false; fitHealth(); showMessage(toName(talkingTo.name) + " ეუბნები, რომ აქ დარჩეს."); }
       state = "playing";
     }
   }
@@ -2175,9 +2264,9 @@ function drawWorld(w, h) {
     if (!s.met && !s.wounded) {                                          // three dots: nobody has talked to this person yet
       const y = s.y - 1.25 + Math.sin(performance.now() / 300 + s.x) * 0.06; box(s.x - 0.42, y - 0.24, 0.84, 0.44, "rgba(240,236,225,0.9)"); poly("rgba(240,236,225,0.9)", [s.x - 0.12, y + 0.19], [s.x + 0.14, y + 0.19], [s.x, y + 0.38]);
       for (let i = -1; i < 2; i++) circle(s.x + i * 0.22, y - 0.02, 0.07, "#2b2520");
-    } else if (s.met && dist(s, player) < 4 && !(Math.abs(s.x - player.x) < 1 && s.y > player.y && s.y < player.y + 1.8)) { ctx.font = "0.4px sans-serif"; ctx.textAlign = "center"; ctx.fillStyle = "rgba(255,255,255,0.75)"; ctx.fillText(s.name, s.x, s.y - 0.85); }
+    } else if (s.met && dist(s, player) < 4 && !(Math.abs(s.x - player.x) < 1 && s.y > player.y && s.y < player.y + 1.8)) { ctx.font = "0.4px sans-serif"; ctx.textAlign = "center"; ctx.fillStyle = "rgba(255,255,255,0.75)"; ctx.fillText(s.lena || s.following && s !== friendInReach() ? s.name : nameAndJob(s), s.x, s.y - 0.85); }
   });
-  drawBullets(); drawBits();
+  drawBullets(); drawBits(); drawFloats();
   ctx.strokeStyle = "#ffe680"; ctx.lineWidth = 0.08;
   tracers.forEach(t => { ctx.beginPath(); ctx.moveTo(t.x1, t.y1); ctx.lineTo(t.x2, t.y2); ctx.stroke(); });
   ctx.restore();
@@ -2192,6 +2281,7 @@ function drawWorld(w, h) {
   ctx.fillStyle = light; ctx.fillRect(0, 0, w, h);
   ctx.save(); ctx.translate(w / 2, h / 2); ctx.scale(unit, unit); ctx.translate(-view.x, -view.y);
   claws.forEach(c => sees(c.x) && drawClawEyes(c));
+  if (state !== "story") drawHunterMarks();
   survivors.forEach(s => s.revealed && sees(s.x) && drawEyes(s, s.picture, 1, 0.08));
   if (monster) drawEyes(monster, monsterPicture, 2.1, 0.16);
   ctx.restore();
@@ -2462,6 +2552,7 @@ function twoLines(words, x, y, size, colour = "#fff", align = "center", room = 1
 
 // Words that computers and phones both show
 const savedWords = () => chapter === 3 ? "შენახულია: ბუნკერი, დღე " + day + "." : chapter === 2 ? savedRoad ? "შენახულია: აქედან დაიწყებ: " + VILLAGE_NAMES[savedRoad.village - 1] + "." : "შენახულია: ბანაკიდან დაიწყებ." : "შენახულია: ბანაკის გზიდან დაიწყებ.";
+const jobWords = s => chapter === 3 ? (s.lena ? "" : jobName(s)) : (s.lena ? jobName(s) : "ამბობს, რომ " + jobName(s) + "ა") + "  (" + JOBS[jobOf(s)].does + ")";
 const questionsFor = s => chapter === 3 ? bunkerQuestions(s) : s.lena ? LENA_QUESTIONS : s.wounded ? WOUNDED_QUESTIONS : QUESTIONS;
 function drawTopShade(w, top, high) {
   const shade = ctx.createLinearGradient(0, top, 0, top + high); shade.addColorStop(0, "rgba(5,5,10,0.72)"); shade.addColorStop(1, "rgba(5,5,10,0)");
@@ -2517,7 +2608,7 @@ function drawUI(w) {       // here the screen is always 720 tall, and 480 on a p
     if (chapter > 1) { drawKit(); if (chapter === 2) drawSaved(mid); }
     if (chapter === 3 && fighting) drawBossBar(mid);
     if (chapter === 3) { text(goalWords(), w - 20, 36, 20, YELLOW, "right", fighting ? mid - 215 : w - 300); text("ცოცხალია: " + survivors.length + " (უნდა დარჩეს " + mustLive() + (fighting ? ")" : ")      N  ბლოკნოტი"), w - 20, 64, 16, "#ccd9e6", "right", fighting ? mid - 215 : w - 300); }
-    else text(goalWords(), w - 20, 36, 20, YELLOW, "right", mid - 145);
+    else { text(goalWords(), w - 20, 36, 20, YELLOW, "right", mid - 145); text(teamWords(), w - 20, 64, 16, "#bff0c6", "right", mid - 165); }
     }
   }
   if (state === "paused") {
@@ -2553,7 +2644,7 @@ function drawUI(w) {       // here the screen is always 720 tall, and 480 on a p
   if (state === "talking") {
     const left = mid - 430;
     box(left, 400, 860, 300, "rgba(8,8,13,0.92)");
-    text(talkingTo.name, left + 30, 432, 22, YELLOW, "left");
+    text(talkingTo.name, left + 30, 432, 22, YELLOW, "left"); text(jobWords(talkingTo), left + 830, 432, 17, "#bff0c6", "right", 660);
     twoLines("„" + lastAnswer + "“", left + 30, 482, 23, "#fff", "left", 800);
     questionsFor(talkingTo).forEach((q, i) => text((i + 1) + "   " + q, left + 30, 540 + i * 32, 20, "#ccd9e6", "left"));
     text(chapter === 3 ? (talkingTo.lena ? "" : mystery.suspects.includes(talkingTo.name) ? "T   აღარ არის ეჭვმიტანილი      " : "T   ეჭვმიტანილად მონიშვნა      ") + "Q   წასვლა" : talkingTo.following ? "T   დარჩეს შენთან      Q   გაუშვი (მერე სროლა შეგიძლია)" : talkingTo.wounded && !talkingTo.helped ? "T   დაეხმარე (დაკარგავ " + HELP_COST + " სიცოცხლეს)      Q   დატოვე (სროლა მაინც შეგიძლია)"
@@ -2883,6 +2974,7 @@ function sparks(thing, count, colours = ["#ffe680", "#ff9a3c", "#fff6d8"], power
 const smoke = (thing, count, size = 0.3) => sparks(thing, count, ["rgba(40,36,36,0.5)", "rgba(70,64,62,0.4)"], 1.1, 1.3, size, -1);
 function hitMetal(thing) { sounds.clang(thing); sparks(thing, 5); }
 function breakRobot(thing) {
+  findScrap(thing);
   if (slotNumber !== null) slots[slotNumber].broken = (slots[slotNumber].broken || 0) + 1;
   const big = (thing.r || 0.4) > 0.6 || thing.health > -99 && chapter === 3 && thing.revealed;
   sounds.robotDies(thing);
@@ -2938,7 +3030,7 @@ const winFilm = name => [
 ];
 // Ending 3: nobody found it. It opens the door from the inside.
 const loseFilm = robot => [
-  [8.5, "ღამით ის ბუნკერის კარს შიგნიდან აღებს.", drawLetIn(thirdPicture(robot.coat, robot.hair)), (every, t, before) => { if (at(1.4, t, before)) sounds.stamp(); if (t > 2.4) every(0.19, sounds.step); if (at(4.6, t, before)) sounds.glitch(); every(1, () => sounds.heartbeat(0.7)); }]
+  [8.5, "ღამით ის ბუნკერის კარს შიგნიდან აღებს.", drawLetIn(thirdPicture(robot.coat, robot.hair, 1, JOBS[jobOf(robot)].map)), (every, t, before) => { if (at(1.4, t, before)) sounds.stamp(); if (t > 2.4) every(0.19, sounds.step); if (at(4.6, t, before)) sounds.glitch(); every(1, () => sounds.heartbeat(0.7)); }]
 ];
 // Ending 4: you did not save enough people.
 const DOOR_FILM = [
@@ -3334,7 +3426,7 @@ function drawPhoneShop(w, mid) {
     else if (row.item) {
       text(row.name, x + 18, row.y + 23, 20, colour, "left", 320); text(row.words, x + 18, row.y + 50, 15, "#a5a5b0", "left", 350);
       text(row.item.full() ? "OWNED" : String(row.item.price), x + row.w - 16, half, 20, row.off ? "#77777f" : YELLOW, "right", 90);
-    } else { text(row.name, x + 18, half, 19, colour, "left", 150); text(row.words, x + row.w - 14, half, 16, row.off ? "#a5a5b0" : YELLOW, "right", 190); }
+    } else { text(row.name, x + 18, half, 19, colour, "left", 205); text(row.words, x + row.w - 14, half, 16, row.off ? "#a5a5b0" : YELLOW, "right", 140); }
   }
 }
 // The list of people scrolls between "top" and "bottom".
@@ -3359,8 +3451,8 @@ function drawPhoneNotes(w, mid) {
     box(x, row.y, row.w, row.h, sure ? "#8a231c" : "#22212a"); box(x, row.y, 4, row.h, marked ? "#ff6b5e" : "#3a3842");
     ctx.imageSmoothingEnabled = false; ctx.drawImage(p.picture.normal, x + 11, row.y + 6, 28, 39);
     if (sure) { text("მოვკლა " + p.name + "? კიდევ შეეხე.", x + 50, row.y + 26, 19, "#fff", "left", 360); return; }
-    text(p.name, x + 50, row.y + (know ? 15 : 26), 19, marked ? "#ff6b5e" : "#fff", "left", 155);
-    if (know) text(know, x + 50, row.y + 38, 15, colour, "left", 160);
+    text(p.name, x + 50, row.y + (p.lena ? 26 : 15), 19, marked ? "#ff6b5e" : "#fff", "left", 155);
+    if (!p.lena) text(know || jobName(p), x + 50, row.y + 38, 15, know ? colour : "#bff0c6", "left", 160);
     if (p.lena) text("შენი მეგობარი", x + 218, row.y + 26, 15, "#ccd9e6", "left", 195);
     else { text("თმა: " + hairOf(p)[0], x + 218, row.y + 15, 15, "#ccd9e6", "left", 197); text("ქურთუკი: " + coatOf(p)[0], x + 218, row.y + 37, 15, "#ccd9e6", "left", 197); }
   });
@@ -3372,7 +3464,7 @@ function drawPhoneNotes(w, mid) {
 function drawPhoneTalk(w, mid) {
   const person = talkingTo, left = mid - 440;
   box(left, 128, 880, 346, "rgba(8,8,13,0.94)");
-  text(person.name, left + 22, 156, 22, YELLOW, "left");
+  text(person.name, left + 22, 156, 22, YELLOW, "left"); text(jobWords(person), left + 860, 156, 17, "#bff0c6", "right", 680);
   twoLines("„" + lastAnswer + "“", left + 22, 200, 22, "#fff", "left", 836);
   questionsFor(person).forEach((q, i) => button(left + 18, 244 + i * 75, 500, 66, q, "Digit" + (i + 1)));
   const shootable = "სროლა მაინც შეგიძლია", x = left + 534;
@@ -3432,6 +3524,7 @@ function drawPhoneUI(w) {
     const messageAt = actCard ? 320 : chapter === 2 ? 128 : 112;      // below the big title, if there is one
     const room = chapter === 3 && !fighting ? w - 340 : mid - (fighting ? 260 : 190);
     text(goalWords(), w - 76, 28, 18, YELLOW, "right", room);
+    if (chapter === 2) text(teamWords(), w - 76, 54, 16, "#bff0c6", "right", room);
     if (chapter === 3) text("ცოცხალია: " + survivors.length + " (უნდა დარჩეს " + mustLive() + ")", w - 76, 54, 16, "#ccd9e6", "right", room);
     if (state === "playing" && time < messageUntil) messageBox(mid, messageAt);
     if (state === "playing" && time < messageUntil) twoLines(message, mid, messageAt, message.length > 52 ? 20 : 23, "#fff", "center", 860);
