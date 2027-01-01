@@ -1,6 +1,6 @@
-# მკვდარი სიგნალი
+# Dead Signal
 
-![მკვდარი სიგნალი](cover.png)
+![Dead Signal](cover.png)
 
 **ითამაშე: https://vaxokh.github.io/dead-signal/**
 
