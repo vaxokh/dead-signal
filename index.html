@@ -27,30 +27,48 @@ const ROCK_COUNT = 255, BULLET_SPEED = 18;
 
 // ---------- Dialogue: add your own lines here ----------
 let touch = matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 0 && /Android|iPhone|iPad|Mobile/.test(navigator.userAgent);      // true on a phone. A key or a mouse turns it off, a finger turns it on.
-const VERSION = "ვერსია 23";
+const VERSION = "ვერსია 24";
 
 const QUESTIONS = ["საიდან მოხვედი?", "ბოლოს როდის ჭამე?", "ყველაზე მეტად რა გენატრება?"];
 const NORMAL = [
   ["მდინარის ბანაკიდან. კლანჭები იატაკიდან ამოვიდნენ. გამოვიქეცი.",
    "ჩრდილოეთის ფერმიდან. იქ აღარაფერი იზრდება. არაფერი.",
-   "აღმოსავლეთის სანგარში ექიმი ვიყავი. ვიყავი. სანგარი აღარ არსებობს."],
+   "აღმოსავლეთის სანგარში ექიმი ვიყავი. ვიყავი. სანგარი აღარ არსებობს.",
+   "მატარებლიდან გადმოვხტი. მატარებელი აღარ გაჩერებულა.",
+   "ქალაქიდან. სარდაფში ოცდათორმეტნი ვიყავით. ახლა მარტო მე ვარ.",
+   "სკოლიდან. მზარეული ვიყავი. ქვაბი ახლაც თან მაქვს."],
   ["გუშინ. ნახევარი ქილა ლობიო. თავსახურიც ავლოკე.",
    "ორი დღის წინ... შენ ხომ არაფერი გაქვს?",
-   "ჩექმის თასმები პურში გავცვალე. ღირდა."],
+   "ჩექმის თასმები პურში გავცვალე. ღირდა.",
+   "დილით. ბალახის წვნიანი. არ გირჩევ.",
+   "გუშინწინ. ერთი კარტოფილი სამზე გავყავით.",
+   "ახლახან. შოკოლადის ბოლო ნაჭერი. მაპატიე, უნდა გამეყო."],
   ["ჩემი დის საშინელი სიმღერა. ნეტავ კიდევ ერთხელ გამაგონა.",
    "ცხელი შხაპი. და სიჩუმე, რომელიც არ მაშინებს.",
-   "ჩემი ძაღლი. ორცხობილა. ნუ იცინი, ასე ერქვა."]
+   "ჩემი ძაღლი. ორცხობილა. ნუ იცინი, ასე ერქვა.",
+   "დედაჩემის ხაჭაპური. სუნიც კი მახსოვს.",
+   "კინო. ბოლო ფილმის დასასრული ვერ ვნახე.",
+   "კვირა დილა, როცა არსად მეჩქარებოდა."]
 ];
 const STRANGE = [
   ["მე ბანაკიდან მოვედი. ბანაკი კარგი იყო. მე ბანაკიდან მოვედი.",
    "იქიდან, საიდანაც შენ. წამიყვანე შენს ბუნკერში.",
-   "მე ყოველთვის აქ ვიყავი. ველოდი, როდის ჩაივლიდა ვინმე."],
+   "მე ყოველთვის აქ ვიყავი. ველოდი, როდის ჩაივლიდა ვინმე.",
+   "ადამიანების ადგილიდან. შენც ადამიანების ადგილიდან ხარ?",
+   "აღმოსავლეთიდან. დასავლეთიდან. რომელი გირჩევნია?",
+   "ეს კითხვა უკვე დამისვეს. მაშინაც კარგად ვუპასუხე."],
   ["ჭამა პრობლემა არ არის. იქ, სადაც ცხოვრობ, ბევრი ხალხია?",
    "საჭმელი ვჭამე. ეს იყო საჭმელი. შეიძლება წამოგყვე?",
-   "არ მახსოვს. რამდენიმე კვირის წინ. ეს ნორმალურია."],
+   "არ მახსოვს. რამდენიმე კვირის წინ. ეს ნორმალურია.",
+   "დღეში სამჯერ. ადამიანები დღეში სამჯერ ჭამენ.",
+   "მშიერი ვარ. ასე ამბობენ, არა? მშიერი ვარ.",
+   "საჭმელი შენ წაიღე. მე შენს ხალხთან დავრჩები."],
   ["ხალხი. მენატრება ხალხის დიდი ჯგუფები. ერთმანეთთან ახლოს.",
    "მე ის მენატრება, რაც შენ. შენ რა გენატრება?",
-   "შეიძლება წამოგყვე? შეიძლება წამოგყვე?"]
+   "შეიძლება წამოგყვე? შეიძლება წამოგყვე?",
+   "ყველაფერი. შენ ჩამოთვალე და მე დაგეთანხმები.",
+   "დედა. დედა არის ის, ვინც ადამიანს ენატრება.",
+   "ბუნკერი. იქ ჯერ არ ვყოფილვარ."]
 ];
 
 // ---------- The story: change any line you like ----------
@@ -234,7 +252,7 @@ function startAudio(context) {
 
 // A musical note that slides from one pitch to another. side: -1 is left, 1 is right.
 function tone(type, from, to, length, volume, delay = 0, side = 0) {
-  if (!audio) return;
+  if (!audio || !volume) return;
   const start = audio.currentTime + delay, note = audio.createOscillator();
   note.type = type;
   note.frequency.setValueAtTime(from, start);
@@ -297,7 +315,10 @@ const sounds = {
 
 // Runs while playing: footsteps, heartbeat, and ticking from claws under the sand.
 function updateSounds(walking) {
-  if (walking && time >= nextStep) { nextStep = time + 0.34; sounds.step(); }
+  if (walking && time >= nextStep) {
+    nextStep = time + 0.34; sounds.step();
+    if (chapter !== 3) sparks({ x: player.x, y: player.y + 0.6 }, 3, ["rgba(150,132,112,0.45)", "rgba(120,104,88,0.4)"], 0.9, 0.5, 0.1, -0.6);      // dust
+  }
 
   const hunters = [...(monster ? [monster] : []), ...claws.filter(c => c.awake), ...survivors.filter(s => s.revealed)];
   const closest = Math.min(12, ...hunters.map(h => dist(h, player)));
@@ -336,7 +357,7 @@ function buildWorld(startChapter = 1, road = null) {
   savedRoad = road;
   kit = road ? loadKit(road.kit) : newKit();
   const startX = chapter === 1 ? 3 : road ? VILLAGE_X[road.village - 1] : CAMP_X + 4;
-  time = 0; humansKilled = 0; message = ""; bullets = []; talkingTo = null; car = newCar(); worstLevel = 0;
+  time = 0; humansKilled = 0; bits = []; wrecks = []; message = ""; bullets = []; talkingTo = null; car = newCar(); worstLevel = 0;
   nextHeartbeat = 0; nextStep = 0; nextTick = 1; nextDoorMessage = 0;
   player = { x: startX, y: 0, r: 0.45, health: maxHealth(), nextShot: 0, flash: 0, aim: 0,
              picture: makePicture(PERSON, "#4d6b4d", "#334233") };
@@ -550,7 +571,7 @@ function updateScene(dt) {
   lineTime += dt;
   if (lineTime > 1.3 + words.length * 0.05) nextLine();
 }
-function tracer(from, to) { tracers.push({ x1: from.x, y1: from.y, x2: to.x, y2: to.y, until: time + 0.08 }); sounds.shoot(); }
+function tracer(from, to) { sparks({ x: from.x, y: from.y }, 2, ["#ffe680"], 2.5, 0.15, 0.07, 0); tracers.push({ x1: from.x, y1: from.y, x2: to.x, y2: to.y, until: time + 0.08 }); sounds.shoot(); }
 
 function updateStory(dt) {
   tracers = tracers.filter(t => time < t.until);
@@ -581,7 +602,7 @@ function updateStory(dt) {
     bear = { x: kid.x, y: kid.y + 0.6, flash: 0 };
     monster = { x: kid.x, y: kid.y, r: 0.8, health: 16, nextHit: time + 0.9, nextCharge: time + 2.5, flash: 0 };
     kid = { following: false };
-    sounds.reveal();
+    sounds.reveal(); sparks(monster, 40, undefined, 7, 0.7); smoke(monster, 10, 0.45); shakeScreen(1);
     showMessage("ეს ბავშვი არასდროს ყოფილა! ესროლე!");
   }
   if (!monster) return;
@@ -602,8 +623,8 @@ function updateStory(dt) {
 function hurtMonster() {
   if (!monster) return;
   monster.health--; monster.flash = time + 0.08;
-  if (monster.health > 0) { sounds.clang(monster); return; }
-  sounds.robotDies(monster);
+  if (monster.health > 0) { hitMetal(monster); return; }
+  breakRobot(monster);
   monster = null;
   if (state !== "playing") return;
   playLines(AFTER_TALK, () => {
@@ -621,6 +642,15 @@ function moveTowards(thing, target, speed, dt) {
   thing.x += (target.x - thing.x) / d * speed * dt;
   thing.y += (target.y - thing.y) / d * speed * dt;
 }
+// Walks to the target. If a rock is in the way, it goes around it for a moment.
+function walkAround(thing, target, speed, dt) {
+  const stopped = time - thing.stepAt < 0.12 && Math.hypot(thing.x - thing.stepX, thing.y - thing.stepY) < speed * thing.stepLong * 0.35;      // stepLong: how long the last step took
+  if (stopped && !(time < thing.aroundUntil) && dist(thing, target) > 1.8) { thing.aroundUntil = time + rand(0.4, 1.1); thing.aroundSide = pick([-1, 1]) * rand(1.3, 2); }
+  thing.stepAt = time; thing.stepLong = dt; thing.stepX = thing.x; thing.stepY = thing.y;
+  if (!(time < thing.aroundUntil)) { moveTowards(thing, target, speed, dt); return; }
+  const angle = Math.atan2(target.y - thing.y, target.x - thing.x) + thing.aroundSide;
+  thing.x += Math.cos(angle) * speed * dt; thing.y += Math.sin(angle) * speed * dt;
+}
 // Friends follow you, but step aside when they are in front of your gun.
 function followPlayer(friend, gap, dt) {
   const d = dist(friend, player), aimX = Math.cos(player.aim), aimY = Math.sin(player.aim);
@@ -630,7 +660,7 @@ function followPlayer(friend, gap, dt) {
   if (d < 5 && ahead > 0.1) {
     const side = aimX * y - aimY * x >= 0 ? 1 : -1;    // go to whichever side is closer
     moveTowards(friend, { x: player.x - aimY * side * 1.8 - aimX * 0.6, y: player.y + aimX * side * 1.8 - aimY * 0.6 }, 7, dt);
-  } else if (d > gap) moveTowards(friend, player, d > gap + 0.5 ? playerSpeed() + 0.6 : playerSpeed() - 0.2, dt);   // hurry if left behind
+  } else if (d > gap) walkAround(friend, player, d > gap + 0.5 ? playerSpeed() + 0.6 : playerSpeed() - 0.2, dt);   // hurry if left behind
 }
 function pushOut(thing, other) {
   const d = dist(thing, other), overlap = thing.r + other.r - d;
@@ -650,6 +680,7 @@ function hurtPlayer(amount) {
   if (state !== "playing") return;
   player.health = Math.max(0, player.health - amount);
   player.flash = time + 0.12;
+  hurtAt = clock(); shakeScreen(0.3 + amount / 60); sparks(player, 5, ["#8f1d15", "#6b1210"], 3, 0.5, 0.1);
   sounds.hurt();
   if (player.health === 0) sounds.badEnding(), end("YOU DIED", "ქვიშა გფარავს. რობოტები თხრას აგრძელებენ.");
 }
@@ -667,7 +698,7 @@ function shootNearest(s, range, wait) {
   s.nextShot = time + wait;
   tracer(s, target);
   if (target.revealed) hurtSurvivor(target);
-  else { target.health--; target.flash = time + 0.08; target.health > 0 ? sounds.clang(target) : sounds.robotDies(target); }
+  else { target.health--; target.flash = time + 0.08; target.health > 0 ? hitMetal(target) : breakRobot(target); }
   claws = claws.filter(c => c.health > 0);
 }
 // The wounded soldier calls for help, gets up if he is a robot, and shoots for you if he is real.
@@ -691,16 +722,16 @@ function helpWounded(s) {
 }
 function reveal(s, words = s.name + " რობოტი იყო! ესროლე!") {
   s.revealed = true; s.following = false; s.picture = s.wounded ? woundedRobotPicture : robotPicture; s.nextHit = time + 0.6;
-  sounds.reveal(); actCard = null;
+  sounds.reveal(); actCard = null; sparks(s, 22); smoke(s, 6); shakeScreen(0.6);
   showMessage(words);
 }
 function hurtSurvivor(s) {
   s.health--; s.flash = time + 0.08;
   if (s.isRobot && !s.revealed) reveal(s);
-  else if (s.isRobot) sounds.clang(s);
+  else if (s.isRobot) hitMetal(s);
   if (s.health > 0) return;
-  if (s.isRobot) { sounds.robotDies(s); showMessage("არსება, რომელსაც " + s.name + " ერქვა, აღარ მოძრაობს."); }
-  else { sounds.humanDies(); humansKilled++; showMessage(s.name + " ადამიანი იყო."); }
+  if (s.isRobot) { breakRobot(s); showMessage("არსება, რომელსაც " + s.name + " ერქვა, აღარ მოძრაობს."); }
+  else { sounds.humanDies(); sparks(s, 12, ["#8f1d15", "#6b1210"], 3, 0.6, 0.1); humansKilled++; showMessage(s.name + " ადამიანი იყო."); }
   survivors = survivors.filter(other => other !== s);
 }
 // ---------- The knife ----------
@@ -714,7 +745,7 @@ function swingKnife(knife) {
   const friend = friendUnderMouse(), fighting = enemiesNear();
   for (const c of claws) if (inReach(c, 1.3)) {
     c.awake = true; c.health--; c.flash = time + 0.08; knockBack(c, knife.knockBack);
-    c.health > 0 ? sounds.clang(c) : sounds.robotDies(c);
+    c.health > 0 ? hitMetal(c) : breakRobot(c);
   }
   for (const s of survivors) {
     if (s.revealed ? !inReach(s, 1.3) : s.following ? s !== friend || !inReach(s, 0.5) : chapter === 3 || fighting || !inReach(s, 0.5)) continue;
@@ -755,7 +786,7 @@ function drawWeapon() {
 function shoot() {
   if (time < player.nextShot) return;
   const gun = GUNS[kit.gun];
-  player.nextShot = time + gun.wait;
+  player.nextShot = time + gun.wait; learned.shoot = true;
   if (gun.reach) { swingKnife(gun); return; }
   sounds.shoot();
   for (let i = 0; i < gun.bullets; i++) {
@@ -764,6 +795,8 @@ function shoot() {
     bullets.push({ x: player.x + dx * 0.9, y: player.y + dy * 0.9, dx, dy, r: 0.16, until: time + gun.time, target: friendUnderMouse() });
   }
   player.muzzle = time + 0.05;
+  const barrel = { x: player.x + Math.cos(player.aim) * 1.2, y: player.y + Math.sin(player.aim) * 1.2 };
+  sparks(barrel, gun.bullets > 1 ? 9 : 3, ["#ffe680", "#ffb45a"], gun.bullets > 1 ? 6 : 3, 0.16, 0.07, 0); shakeScreen(gun.bullets > 1 ? 0.3 : 0.07);
 }
 
 // ---------- One step of the game ----------
@@ -792,7 +825,7 @@ function update(dt) {
     if (s.wounded || s.soldier) shootForYou(s);
     if (s.revealed) {
       if (slide(s, dt)) continue;
-      moveTowards(s, player, 4.2, dt);
+      walkAround(s, player, 4.2, dt);
       pushOut(s, player); hitWorld(s);
       if (d < 1.2 && time >= s.nextHit) { s.nextHit = time + 0.9; hurtPlayer(20); }
     } else if (s.following) {
@@ -807,7 +840,7 @@ function update(dt) {
     const level = c.level || 0;
     if (!c.awake) { if (d < clawWake(level)) wakeClaw(c); continue; }
     if (slide(c, dt)) continue;
-    if (!jumpAtYou(c, d, dt)) moveTowards(c, player, clawSpeed(level), dt);
+    if (!jumpAtYou(c, d, dt)) walkAround(c, player, clawSpeed(level), dt);
     claws.forEach(other => { if (other !== c) pushOut(c, other); });
     pushOut(c, player); hitWorld(c);
     if (d < 1 + 0.04 * level && time >= c.nextBite) { c.nextBite = time + 0.7; hurtPlayer(clawDamage(level)); }
@@ -816,11 +849,11 @@ function update(dt) {
   for (const b of bullets) {
     b.x += b.dx * BULLET_SPEED * dt; b.y += b.dy * BULLET_SPEED * dt;
     const touching = t => dist(b, t) < b.r + t.r;
-    const claw = claws.find(touching), survivor = survivors.find(s => (!s.following || s === b.target) && touching(s));   // bullets pass through friends
-    if (claw) { claw.awake = true; claw.health--; claw.health > 0 ? sounds.clang(claw) : sounds.robotDies(claw); claw.flash = time + 0.08; b.until = 0; }
+    const claw = claws.find(c => c.health > 0 && touching(c)), survivor = survivors.find(s => (!s.following || s === b.target) && touching(s));   // bullets pass through friends
+    if (claw) { claw.awake = true; claw.health--; claw.health > 0 ? hitMetal(claw) : breakRobot(claw); claw.flash = time + 0.08; b.until = 0; }
     else if (monster && touching(monster)) { b.until = 0; hurtMonster(); if (state !== "playing") break; }
     else if (survivor) { hurtSurvivor(survivor); b.until = 0; }
-    else if (rocks.some(touching) || Math.abs(b.y) > MAP_HALF) b.until = 0;
+    else if (rocks.some(touching) || Math.abs(b.y) > MAP_HALF) { b.until = 0; sparks(b, 4, ["#a39a8a", "#6b5b4b"], 2.5, 0.3, 0.07); }
   }
   bullets = bullets.filter(b => time < b.until);
   claws = claws.filter(c => c.health > 0);
@@ -921,7 +954,7 @@ function roadIsGood(road) {
 }
 
 // ---------- The trader: people on the left, things to buy on the right ----------
-function openShop() { state = "shop"; shopPick = 0; shopWords = "მომიყვანე ნამდვილი ადამიანები და გადაგიხდი. რობოტები არა!"; sounds.talk(); }
+function openShop() { learned.trade = true; state = "shop"; shopPick = 0; shopWords = "მომიყვანე ნამდვილი ადამიანები და გადაგიხდი. რობოტები არა!"; sounds.talk(); }
 function shopRows() {
   const count = survivors.filter(s => s.following).length, gap = Math.min(62, 386 / Math.max(1, Math.min(9, count)));      // for phones
   const people = survivors.filter(s => s.following).slice(0, 9).map((s, i) => ({
@@ -986,17 +1019,19 @@ function switchGun(number) {
 // ---------- Drawing ----------
 function drawVillage(v) {
   box(v.x - 8, -MAP_HALF, 16, MAP_HALF * 2, "#75665a");
-  for (const [dx, y, colour] of [[-5, -7.5, "#7a5238"], [0, -8.2, "#6b5b46"], [5, -7.5, "#70483a"]]) {       // houses
+  const number = villages.indexOf(v);
+  for (const [dx, y, colour] of [[number % 2 ? 5 : -5, -7.5, number % 3 ? "#7a5238" : "#70483a"], [0, -8.2, "#6b5b46"]]) {       // houses
     const x = v.x + dx;
     box(x - 1.7, y - 0.6, 3.4, 2.4, colour); box(x - 0.4, y + 0.6, 0.8, 1.2, "#2b2018"); box(x + 0.75, y + 0.2, 0.6, 0.6, "#ffd98a");
     ctx.fillStyle = "#3d2c24"; ctx.beginPath(); ctx.moveTo(x - 2.1, y - 0.5); ctx.lineTo(x, y - 2.1); ctx.lineTo(x + 2.1, y - 0.5); ctx.fill();
   }
+  drawLandmark(number, v.x + (number % 2 ? -5 : 5));
   drawPerson(v.trader, v.trader.picture, 1);
   box(v.x - 1.7, -2.9, 3.4, 0.7, "#5c4632");                                            // the shop
   for (let i = 0; i < 8; i++) box(v.x - 2 + i * 0.5, -5, 0.5, 0.6, i % 2 ? "#e8e4da" : "#b3261d");
   box(v.x - 1.9, -4.5, 0.1, 2.2, "#3a2c20"); box(v.x + 1.8, -4.5, 0.1, 2.2, "#3a2c20");
   circle(v.x - 1, -2.7, 0.18, "#d9a25a"); circle(v.x - 0.4, -2.7, 0.18, "#d9a25a"); box(v.x + 0.5, -2.9, 0.5, 0.35, "#f2f2f2"); box(v.x + 0.7, -2.85, 0.1, 0.25, "#d11"); box(v.x + 0.62, -2.77, 0.26, 0.1, "#d11");
-  circle(v.x, 3.5, 1.3 + Math.sin(performance.now() / 120) * 0.1, "rgba(255,150,50,0.18)"); circle(v.x, 3.5, 0.3, "#ff9a3c");      // fire
+  drawFire(v.x, 3.5);
   for (const dx of [-8, 8]) for (const y of [-4.6, -3.9, 3.9, 4.6]) box(v.x + dx - 0.45, y - 0.3, 0.9, 0.55, "#8a7a5a");
   [...v.soldiers, ...v.people].sort((a, b) => a.y - b.y).forEach(p => drawPerson(p, p.picture, 1));
   ctx.textAlign = "center"; ctx.fillStyle = "#fff"; ctx.font = "0.5px sans-serif"; ctx.fillText(v.name, v.x, -5.25);
@@ -1064,7 +1099,7 @@ function newClaw(x, y, level, more = {}) {
   return { x, y, level, r: 0.35 + 0.04 * level, health: clawHealth(level), awake: false, nextBite: 0, nextJump: 0, flash: 0, ...more };
 }
 function wakeClaw(c) {
-  c.awake = true; c.nextJump = time + 0.6; sounds.wake(c);
+  c.awake = true; c.nextJump = time + 0.6; sounds.wake(c); sparks(c, 12, ["#5c4f45", "#7a6857", "#463a31"], 4, 0.6, 0.13);
   if (c.level > worstLevel) { worstLevel = c.level; showMessage(LEVEL_WORDS[c.level]); }
 }
 // It stops, shakes and screams. Then it jumps at the place where you were, so step aside!
@@ -1082,7 +1117,7 @@ function jumpAtYou(c, d, dt) {
 }
 function drawClaw(c) {
   const level = c.level || 0;
-  if (!c.awake) { circle(c.x, c.y, 0.3 + 0.03 * level, "#5c4f45"); return; }
+  if (!c.awake) { circle(c.x, c.y, 0.3 + 0.03 * level, "rgba(25,14,8,0.17)"); return; }
   const shaking = time < c.jumpStart ? 0.09 : 0;
   drawPicture({ x: c.x + rand(-shaking, shaking), y: c.y + rand(-shaking, shaking), flash: c.flash }, clawPictures[level], clawSize(level));
 }
@@ -1144,7 +1179,7 @@ function updateDrive(dt) {
   for (const rock of rocks) {
     if (Math.abs(rock.x - car.x) < 1.7 + rock.r * 0.7 && Math.abs(rock.y - car.y) < 0.75 + rock.r * 0.7) {
       rock.broken = true; car.speed *= 0.3; car.shake = time + 0.35;
-      sounds.crash(); hurtPlayer(12);
+      sounds.crash(); sparks(rock, 16, ["#8d8578", "#5c564e"], 6, 0.6, 0.16); hurtPlayer(12);
       if (state !== "playing") return;
     }
   }
@@ -1161,7 +1196,7 @@ function updateDrive(dt) {
   }
   for (const c of claws) {
     if (c.x > car.x + 1 && c.x < car.x + 2.6 && Math.abs(c.y - car.y) < 1.1 && car.speed > 5) {     // run over
-      c.health = 0; sounds.robotDies(c); sounds.crash(); car.shake = time + 0.12;
+      c.health = 0; breakRobot(c); sounds.crash(); car.shake = time + 0.12;
       continue;
     }
     const goal = { x: car.x + c.place, y: car.y + c.side * 1.25 }, d = dist(c, goal);
@@ -1230,8 +1265,8 @@ function notEnoughPeople() {
   const total = kit.rescued + peopleWithYou();
   if (total >= MUST_SAVE) return false;
   if (total + humansStillOut() < MUST_SAVE) {
-    sounds.badEnding();
-    end("THE DOOR STAYS SHUT", "ბუნკერი მხოლოდ მათთვის იღება, ვინც სულ მცირე " + MUST_SAVE + " ადამიანი გადაარჩინა.", "გზაზე გადასარჩენი აღარავინ დარჩა.");
+    saveEnding("THE DOOR STAYS SHUT");
+    startFilm(DOOR_FILM, () => { sounds.badEnding(); end("THE DOOR STAYS SHUT", "ბუნკერი მხოლოდ მათთვის იღება, ვინც სულ მცირე " + MUST_SAVE + " ადამიანი გადაარჩინა.", "გზაზე გადასარჩენი აღარავინ დარჩა."); });
   } else if (time > nextDoorMessage) {
     nextDoorMessage = time + 4; sounds.stamp();
     showMessage("ბუნკერს " + MUST_SAVE + " გადარჩენილი სჭირდება, შენ გყავს " + total + ". დაბრუნდი, იქ კიდევ არის ვიღაც.");
@@ -1507,7 +1542,7 @@ function nightFalls(target) {
   if (survivors.length < mustLive()) {                     // too late
     const robot = robotsInside()[0], left = humansInside().length;
     saveEnding("YOU LET ONE IN");
-    startFilm([...scenes, [5, robot.name + " იღიმის და ღიმილს არ წყვეტს.", drawFaces, every => every(1, () => sounds.heartbeat(0.8))]],
+    startFilm([...scenes, [5, robot.name + " იღიმის და ღიმილს არ წყვეტს.", drawFaces, every => every(1, () => sounds.heartbeat(0.8))], ...loseFilm(robot)],
       () => { sounds.badEnding(); end("YOU LET ONE IN", robot.name + " რობოტი იყო. მას დამალვა აღარ სჭირდება.", left ? "შენი გადარჩენილებიდან ცოცხალი მხოლოდ " + left + " დარჩა." : "შენი გადარჩენილებიდან ცოცხალი აღარავინ დარჩა.", ...killedLine()); });
     return;
   }
@@ -1535,7 +1570,7 @@ function winMystery(name) {
   const saved = humansInside().length;
   arriving = survivors.map(s => s.picture);
   saveEnding("YOU MADE IT");
-  startFilm([[6, name + " რობოტი იყო. ყველაფერი დასრულდა.", drawFaces, (every, t, before) => { if (at(0.3, t, before)) sounds.goodEnding(); }]],
+  startFilm(winFilm(name),
     () => end("YOU MADE IT", "რობოტი მე-" + day + " ღამეს იპოვე.", saved + " ადამიანი შენი წყალობით ცოცხალია.", ...killedLine()));
 }
 
@@ -1597,9 +1632,14 @@ function hitWalls(thing) {
   for (const [x, y, w, h] of WALLS) {
     const nearX = Math.max(x, Math.min(thing.x, x + w)), nearY = Math.max(y, Math.min(thing.y, y + h));
     const d = Math.hypot(thing.x - nearX, thing.y - nearY);
-    if (d >= thing.r || d === 0) continue;
+    if (d >= thing.r) continue;
+    if (d === 0) {                                           // it is inside the wall: push it out on the closest side
+      const out = [[thing.x - x, () => { thing.x = x - thing.r; }], [x + w - thing.x, () => { thing.x = x + w + thing.r; }], [thing.y - y, () => { thing.y = y - thing.r; }], [y + h - thing.y, () => { thing.y = y + h + thing.r; }]];
+      out.sort((a, b) => a[0] - b[0])[0][1](); continue;
+    }
     thing.x += (thing.x - nearX) / d * (thing.r - d); thing.y += (thing.y - nearY) / d * (thing.r - d);
   }
+  thing.x = Math.max(thing.r, Math.min(BUNKER_W - thing.r, thing.x)); thing.y = Math.max(thing.r, Math.min(BUNKER_H - thing.r, thing.y));      // nobody leaves the bunker
 }
 // Walking between rooms: go to the front of the door, straight through it, and then to the target.
 const inDoorway = (p, door) => Math.abs(p.x - door.x) < 0.95 && Math.abs(p.y - door.y) < 0.66;
@@ -1635,10 +1675,10 @@ function updateBunker(dt) {
   for (const b of bullets) {
     b.x += b.dx * BULLET_SPEED * dt; b.y += b.dy * BULLET_SPEED * dt;
     const claw = claws.find(c => c.health > 0 && dist(b, c) < b.r + c.r);
-    if (claw) { b.until = 0; claw.health--; claw.flash = time + 0.08; claw.health > 0 ? sounds.clang(claw) : sounds.robotDies(claw); continue; }
+    if (claw) { b.until = 0; claw.health--; claw.flash = time + 0.08; claw.health > 0 ? hitMetal(claw) : breakRobot(claw); continue; }
     const robot = survivors.find(s => s.revealed && dist(b, s) < b.r + s.r);
     if (robot) { b.until = 0; hurtSurvivor(robot); }
-    else if (WALLS.some(([x, y, w, h]) => b.x > x && b.x < x + w && b.y > y && b.y < y + h)) b.until = 0;
+    else if (WALLS.some(([x, y, w, h]) => b.x > x && b.x < x + w && b.y > y && b.y < y + h)) { b.until = 0; sparks(b, 4, ["#ffe680", "#8d939e"], 2.5, 0.3, 0.07); }
   }
   bullets = bullets.filter(b => time < b.until);
   claws = claws.filter(c => c.health > 0);
@@ -1697,9 +1737,13 @@ function drawBunkerWorld(w, h) {
   for (const r of Object.values(ROOMS)) if (r.door) ctx.fillText(r.name, r.door.x, r.door.y < 13 ? 10.1 : 16.2);
 
   const victim = mystery && mystery.victim;
+  drawWrecks();
   if (victim && !fighting) {                                   // where somebody died
     ctx.fillStyle = "rgba(70,12,12,0.7)"; ctx.beginPath(); ctx.ellipse(victim.x, victim.y + 0.2, 1.1, 0.55, 0, 0, Math.PI * 2); ctx.fill();
     ctx.save(); ctx.translate(victim.x, victim.y); ctx.rotate(-Math.PI / 2); drawPicture({ x: 0, y: 0, flash: 0 }, bodyPicture(victim), 1); ctx.restore();
+  }
+  if (power) for (const [x, y] of LAMPS) {                     // lamps: one of them is broken
+    const on = x !== 29 || Math.sin(now / 90) + Math.sin(now / 37) > -0.4; circle(x, y, 2.6, `rgba(255,228,160,${on ? 0.07 : 0.01})`); circle(x, y, 1.3, `rgba(255,228,160,${on ? 0.08 : 0.01})`); circle(x, y, 0.16, on ? "#ffe9b8" : "#5a5348");
   }
   const people = [...survivors, player].sort((a, b) => a.y - b.y);
   claws.forEach(drawClaw);
@@ -1712,7 +1756,7 @@ function drawBunkerWorld(w, h) {
     drawPerson({ ...p, x: p.x + rand(-shake, shake), y: p.y + rand(-shake, shake) }, p.picture, 1.3 + 0.15 * (bossPart(p) - 1));
   }
   drawWeapon();
-  bullets.forEach(b => circle(b.x, b.y, b.r, "#ffe680"));
+  drawBullets(); drawBits();
 
   // A small light in the dark, and a bigger one when the generator works
   const light = ctx.createRadialGradient(player.x, player.y, power ? 5 : 1.5, player.x, player.y, power ? 15 : fighting ? (survivors.some(s => s.revealed && bossPart(s) > 1) ? 8 : 11) : 6.5);
@@ -1730,6 +1774,7 @@ function drawBunkerWorld(w, h) {
   }
   ctx.restore();
 }
+const LAMPS = [[7, 13], [18, 13], [29, 13], [40, 13], [5.5, 4.6], [17, 4.6], [28.5, 3.2], [40, 4], [5.7, 20.5], [17.3, 20.6], [29, 20.5], [40.2, 20]];
 let bodyFor = null, bodyImage = null;
 function bodyPicture(victim) { if (bodyFor !== victim) { bodyFor = victim; bodyImage = pictureOf(victim); } return bodyImage; }
 
@@ -1830,7 +1875,7 @@ function press(code, key = "") {
   else if (state === "talking") {
     const number = ["Digit1", "Digit2", "Digit3"].indexOf(code);
     const pad = ["Numpad1", "Numpad2", "Numpad3"].indexOf(code);
-    if (number >= 0 || pad >= 0) { lastAnswer = talkingTo.answers[Math.max(number, pad)]; sounds.talk(); }
+    if (number >= 0 || pad >= 0) { learned.talk = true; lastAnswer = talkingTo.answers[Math.max(number, pad)]; sounds.talk(); }
     if (code === "KeyT" && talkingTo.following) state = "playing";       // keep them with you
     else if (code === "KeyT" && talkingTo.wounded && !talkingTo.helped) { state = "playing"; helpWounded(talkingTo); }
     else if (code === "KeyT") {
@@ -1961,9 +2006,11 @@ function drawWorld(w, h) {
   ctx.translate(w / 2, h / 2); ctx.scale(unit, unit); ctx.translate(-view.x, -view.y);
   ctx.imageSmoothingEnabled = false;
 
-  box(0, -MAP_HALF, MAP_LENGTH, MAP_HALF * 2, "#6b5c4f");
-  const sees = (x, extra = 3) => Math.abs(x - view.x) < w / h * unitsTall() / 2 + extra;          // only draw what is on the screen
-  patches.forEach(p => sees(p.x) && box(p.x, p.y, p.w, p.h, "#5c4f45"));
+  const ends = [0, ...VILLAGE_X, MAP_LENGTH];
+  GROUND.forEach((colour, i) => { const from = Math.max(ends[i], view.x - 25), to = Math.min(ends[i + 1], view.x + 25); if (to > from) box(from, -MAP_HALF, to - from + 0.05, MAP_HALF * 2, colour); });
+  const halfWide = w / h * unitsTall() / 2, sees = (x, extra = 3) => Math.abs(x - view.x) < halfWide + extra;          // only draw what is on the screen
+  patches.forEach(p => sees(p.x) && box(p.x, p.y, p.w, p.h, "rgba(25,14,8,0.17)"));
+  DECOR.forEach(d => sees(d.x) && drawDecor(d));
   box(BUNKER_X, -MAP_HALF, 6, MAP_HALF * 2, "#4d545c");
   box(BUNKER_X, -MAP_HALF, 0.2, MAP_HALF * 2, "#f2bf4d");
   box(-1, -MAP_HALF - 1, MAP_LENGTH + 2, 1, "#29262b"); box(-1, MAP_HALF, MAP_LENGTH + 2, 1, "#29262b");
@@ -1971,15 +2018,16 @@ function drawWorld(w, h) {
 
   drawRoadAndGate(sees);
   villages.forEach(v => { if (sees(v.x, 10)) drawVillage(v); });
-  rocks.forEach(r => sees(r.x) && circle(r.x, r.y, r.r, `rgb(${r.grey},${r.grey},${r.grey + 5})`));
+  drawSigns(sees); drawWrecks();
+  const seenRocks = rocks.filter(r => sees(r.x)).sort((a, b) => a.y - b.y);
+  seenRocks.forEach(r => r.y <= player.y && drawRock(r));                   // the others are in front of you
   // The camp: tents, a flag, a fire and sandbags
   for (const [x, y] of [[CAMP_X + 3, -5], [CAMP_X + 4, 5], [CAMP_X - 1, 7]]) {
     ctx.fillStyle = "#4a4a33"; ctx.beginPath(); ctx.moveTo(x - 1.6, y + 1); ctx.lineTo(x, y - 1.2); ctx.lineTo(x + 1.6, y + 1); ctx.fill();
     ctx.fillStyle = "#26261b"; ctx.beginPath(); ctx.moveTo(x - 0.4, y + 1); ctx.lineTo(x, y - 0.3); ctx.lineTo(x + 0.4, y + 1); ctx.fill();
   }
   box(CAMP_X - 0.1, -4.5, 0.12, 2.9, "#222"); drawFlag("soviet", CAMP_X + 0.02, -4.4, 2.2, 1.32);
-  circle(CAMP_X + 2, 0, 1.3 + Math.sin(performance.now() / 120) * 0.1, "rgba(255,150,50,0.18)");
-  circle(CAMP_X + 2, 0, 0.3, "#ff9a3c");
+  drawFire(CAMP_X + 2, 0);
   for (const y of [-3.2, -2.5, 2.5, 3.2]) box(CAMP_X - 1.1, y - 0.3, 0.9, 0.55, "#8a7a5a");
   soldiers.forEach(s => drawPerson(s, soldierPicture, 1));
   if (bear) drawPicture(bear, bearPicture, 0.45);
@@ -1994,7 +2042,9 @@ function drawWorld(w, h) {
   }
 
   claws.forEach(c => sees(c.x) && drawClaw(c));
-  survivors.forEach(s => {
+  const you = { y: player.y, you: true };
+  (car.driving ? survivors : [...survivors, you]).slice().sort((a, b) => a.y - b.y).forEach(s => {
+    if (s.you) { drawPerson(player, player.picture, 1); drawWeapon(); return; }
     if (!sees(s.x) || (car.driving && s.following)) return;
     if (!s.wounded || s.helped || s.revealed) {
       // Friends turn see-through when they are in front of your gun.
@@ -2008,13 +2058,22 @@ function drawWorld(w, h) {
     ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(-Math.PI / 2);      // lying on the ground
     drawPicture({ x: 0, y: 0, flash: s.flash }, s.picture, 1); ctx.restore();
   });
+  if (state !== "story" && !car.driving) survivors.forEach(s => {
+    if (s.revealed || !sees(s.x)) return;
+    if (!s.met && !s.wounded) {                                          // three dots: nobody has talked to this person yet
+      const y = s.y - 1.25 + Math.sin(performance.now() / 300 + s.x) * 0.06; box(s.x - 0.42, y - 0.24, 0.84, 0.44, "rgba(240,236,225,0.9)"); poly("rgba(240,236,225,0.9)", [s.x - 0.12, y + 0.19], [s.x + 0.14, y + 0.19], [s.x, y + 0.38]);
+      for (let i = -1; i < 2; i++) circle(s.x + i * 0.22, y - 0.02, 0.07, "#2b2520");
+    } else if (s.met && dist(s, player) < 4 && !(Math.abs(s.x - player.x) < 1 && s.y > player.y && s.y < player.y + 1.8)) { ctx.font = "0.4px sans-serif"; ctx.textAlign = "center"; ctx.fillStyle = "rgba(255,255,255,0.75)"; ctx.fillText(s.name, s.x, s.y - 0.85); }
+  });
   if (sees(car.x, 15) && chapter === 2) drawCar();
-  if (!car.driving) { drawPerson(player, player.picture, 1); drawWeapon(); }
   if (monster) drawPicture(monster, monsterPicture, 2.1);
-  bullets.forEach(b => circle(b.x, b.y, b.r, "#ffe680"));
+  seenRocks.forEach(r => r.y > player.y && drawRock(r));
+  drawBullets(); drawBits();
   ctx.strokeStyle = "#ffe680"; ctx.lineWidth = 0.08;
   tracers.forEach(t => { ctx.beginPath(); ctx.moveTo(t.x1, t.y1); ctx.lineTo(t.x2, t.y2); ctx.stroke(); });
   ctx.restore();
+
+  drawAsh(w, h, unit);
 
   // The circle of light
   const closestFire = Math.min(...[CAMP_X, ...VILLAGE_X].map(x => Math.abs(player.x - x)));
@@ -2292,6 +2351,10 @@ function twoLines(words, x, y, size, colour = "#fff", align = "center", room = 1
 // Words that computers and phones both show
 const savedWords = () => chapter === 3 ? "შენახულია: ბუნკერი, დღე " + day + "." : chapter === 2 ? savedRoad ? "შენახულია: აქედან დაიწყებ: " + VILLAGE_NAMES[savedRoad.village - 1] + "." : "შენახულია: ბანაკიდან დაიწყებ." : "შენახულია: ბანაკის გზიდან დაიწყებ.";
 const questionsFor = s => chapter === 3 ? bunkerQuestions(s) : s.lena ? LENA_QUESTIONS : s.wounded ? WOUNDED_QUESTIONS : QUESTIONS;
+function drawTopShade(w, top, high) {
+  const shade = ctx.createLinearGradient(0, top, 0, top + high); shade.addColorStop(0, "rgba(5,5,10,0.72)"); shade.addColorStop(1, "rgba(5,5,10,0)");
+  ctx.fillStyle = shade; ctx.fillRect(0, top, w, high);
+}
 function goalWords() {
   if (chapter === 3) return "დღე " + day + ":  " + currentJob()[1];
   const nextVillage = villages.find(v => v.x - 8 > player.x);
@@ -2315,8 +2378,8 @@ function drawUI(w) {       // here the screen is always 720 tall, and 480 on a p
   if (state === "slots") drawSlots(w, mid);
   else if (state === "loading") drawLoading(w, mid);
   else if (state === "title") {
-    box(0, 0, w, 720, "rgba(8,8,13,0.8)");
-    text("DEAD SIGNAL", mid, 175, 68);
+    drawTitleArt(w, 720);
+    text("DEAD SIGNAL", mid, 175, 84);
     text("ომი დასრულდა. რობოტები არ გაჩერებულან.", mid, 290, 24);
     text("WASD  მოძრაობა      მაუსი  დამიზნება      კლიკი ან F  სროლა      E  საუბარი      M  ხმა", mid, 405, 20, YELLOW);
     text("თაჩპადი გაქვს? სასროლად გეჭიროს F. ის თვითონ უმიზნებს.", mid, 455, 20, YELLOW);
@@ -2331,16 +2394,17 @@ function drawUI(w) {       // here the screen is always 720 tall, and 480 on a p
     if (ENDINGS.includes(endTitle)) text("ENDING " + (ENDINGS.indexOf(endTitle) + 1) + " / " + ENDINGS.length, mid, 155, 20, "#a5a5b0");
     text(endTitle, mid, 225, 60);
     endText.forEach((line, i) => text(line, mid, 315 + i * 36, 24));
-    if (chapter > 1) text("გადარჩენილი ადამიანები: " + endSaved, mid, 495, 28, YELLOW);
+    text(endNumbers(), mid, 495, 26, YELLOW);
     text(endTitle === "YOU DIED" && chapter === 3 ? (fighting ? "დააჭირე R-ს და ისევ იბრძოლე" : "დააჭირე R-ს და ეს დღე თავიდან სცადე") : endTitle === "YOU DIED" && chapter === 2 ? (savedRoad ? "დააჭირე R-ს და თავიდან სცადე: " + VILLAGE_NAMES[savedRoad.village - 1] : "დააჭირე R-ს და ბანაკიდან სცადე") : "დააჭირე R-ს და თავიდან ითამაშე", mid, 555, 26, YELLOW);
-    text("ESC  ფაილები", mid, 605, 18, "#ccd9e6");
+    text("ESC  ფაილები", mid, 600, 18, "#ccd9e6"); text(nextEndingWords(), mid, 660, 20, "#bff0c6");
   } else {
     if (state === "playing" || state === "talking" || state === "paused" || state === "shop") {
+    drawTopShade(w, 0, 150);
     box(20, 20, 244, 30, "rgba(8,8,13,0.8)"); box(22, 22, 240 * player.health / maxHealth(), 26, "#bf332e");
     text("სიცოცხლე " + player.health + " / " + maxHealth(), 30, 36, 18, "#fff", "left");
     if (chapter > 1) { drawKit(); if (chapter === 2) drawSaved(mid); }
     if (chapter === 3 && fighting) drawBossBar(mid);
-    if (chapter === 3) { text(goalWords(), w - 20, 36, 20, YELLOW, "right", fighting ? mid - 215 : w - 300); text("ცოცხალია: " + survivors.length + " (უნდა დარჩეს " + mustLive() + ")      N  ბლოკნოტი", w - 20, 64, 16, "#ccd9e6", "right", fighting ? mid - 215 : w - 300); }
+    if (chapter === 3) { text(goalWords(), w - 20, 36, 20, YELLOW, "right", fighting ? mid - 215 : w - 300); text("ცოცხალია: " + survivors.length + " (უნდა დარჩეს " + mustLive() + (fighting ? ")" : ")      N  ბლოკნოტი"), w - 20, 64, 16, "#ccd9e6", "right", fighting ? mid - 215 : w - 300); }
     else text(goalWords(), w - 20, 36, 20, YELLOW, "right", mid - 145);
     }
   }
@@ -2358,6 +2422,7 @@ function drawUI(w) {       // here the screen is always 720 tall, and 480 on a p
     const friend = friendUnderMouse();
     if (friend) text("ვესროლო? დააკლიკე: " + friend.name, mid, 440, 20, "#ff6b5e");
     if (time < messageUntil) twoLines(message, mid, chapter === 2 ? 126 : 112, message.length > 52 ? 21 : 25);
+    drawHint(mid, 575);
     if (chapter === 3 && jobInReach()) text("E  " + currentJob()[1], mid, 685, 20, YELLOW);
     if (car.driving) { }
     else if (carInReach()) text("მანქანაში ჩასაჯდომად დააჭირე E-ს", mid, 630, 24, YELLOW);
@@ -2466,6 +2531,404 @@ const UN_LOGO = [
   "M347.5 165.6c0-.4-.3-1.8.3-1.7.6 0 .2 0 1 .3s.7-.5.7-.5h1.1l1.4 1-.2 1h-1c-.5-.7-1.5-.4-1.3.3s-.5 2-.9 2.1-1.7.1-1.6-.5zm-.8-2.7v-.9s0-.8-.6-.8-1.4-.6-1.2-1-1.7-.8-1.7-.8-1.7-1.6-1-1.4c.5.2.2-.7.2-.7s-1.2.2-1.5 0c-.3 0-.2-1-.2-1s-1.2-.2-1.2 0 .4.4.6 1 .1 1.6 1 1.8 1.1.4 1.2.8 1.2.5 1.2.5l.8.4zM336 152.5l-.3-.8-.8-.2v1zm-.3-4.2c-1-.8 1.4.6 1.4.6.8 0 1.3.6 1.3.9s1 .2 1 .2l.1-.7-.8-1-.7-.5s-1-.1-1-.4-1 1.2-1.4.9zm18.3.6c-.3.9-.4 2.1-.9 2.1s-.3 1.3-.3 1.3l1.7.1c.4.1.4 1.1.4 1.1 1.5 0 2.1 2 2 2.5-.3.5.5.5.5.5s0 1.6-.2 2 1.3.7 1.7 1.3-.2 2.6-.5 2.7.8.5.7 1 .3 0 .4.8l.3 2.5 1.4.1c.2-1.3 2.8-1.4 3.2-1.2 1.7.6 3 3.2 3 3.8s-1.1.7-1.1.7l.2 3c1.7.5 3 3 2.9 3.3-.2.4 1.2.3 1.2.3.2-1.8 1.9-1.2 2-.6 0 .6.4 2 .4 2l.5.8.7.7h1l.4.6 1.2.2s1.1 1.2 1.2 1.5 1.6.2 2 .3q.8 0 1.1.9c.1.5.7 1.3.7 1.3s1.2.3 1.3.7l.6 1.3 1 .8.1 1h1.1l.3 1.3 1.8-.1 1-.7a6 6 0 0 0 2.3-2c.1-.5.3-2 1.3-1.7s.3-2.2.3-2.2-1.4-1-1.3-1.5-1.4-1.5-1.3-2c.1-.3-1.3-1.2-1.2-1.6s-.7-1.5-.7-1.5L387 175l-.2-1h-1.2l-2.4-3 .1-.8h-.7V169l-.7-.4h-1l-2.3-2.5-.2-1.1h-1l.2-2.1c.7-1 .3-2.7.3-2.7s-1.4.7-2.1.4.3-1 .3-1v-.8l-.6-.6s-1.7.2-1.8-.1l-.4-1.6-.1-1.7-.7-.3-.1-.7-1.1.1v-1.2l-.6-.2-.6-.3-.1-1.2-2.2-.1-.7-1-.8-1.2-2.5-.2-.6-.6-1-.2-.7-.3-.3.5h-2v.7c-1 .5-5 0-5 .4zm10.5-2.7c-.2-.7 2-1.5 2.5-.9s1.9.7 2 3.8c.1 1-1.7-1.1-1.7-1.1l-1.5-.5q-1.2-.4-1.3-1.2zm-29.3 1.3-.5-.3.4-.9.5.3zm-5.1-10-1.3-1.3v-1l-.4-.5-.4-1.4-1.3-.4-1.3.5-1.4.9-1.5.2-.8 1 3.2.2.6 1 2.3.2 1.5 1.5c1.3.5 1.6-.2.8-.9m-.2-5c-.2-.8-1.5 1.2-.2 1.6s2.6 0 2.6 0l.3-.6 5 .1c.4-.4.6-1 .6-1s1.2-.4 1.7-.2 0-1.4-.4-1.2-1.5 0-1.5 0h-1.8c-.1-.6-1.7-.3-1.8 0-.1.5-.7.6-.7.6l-2.3.2c-.2.6-1.4 1-1.5.6zm-9.9 17.2c1.5.5 2.1 0 2.2-.3q0-.5.8-.6c.6-.1-.1-1.3-.7-1.2q-1 0-1.3-.7c-.1-.6-1.1-1.9-1.2-.9s-.7 1-.6 1.8c.1.7.4 1.7.8 1.9m-11.5 1.1c0-.4 2-.4 2.3-.1s.1.8 1 .8.5.6.4 1c0 .2-1 .1-1.2-.2 0-.3-1.6-.4-1.6-.4s-.8-.6-.9-1.1m34-21.7-.8.6-.5-.5-.5.5.7.7.2.2.2-.2 1-.8zm-5.5-1.8-.7-.4-.3.5.8.5h.3l1.1-.7-.3-.5zm-3.3 20.8-1-.1v.6h.8l.6 1 .5-.3-.7-1zm-33 28.2.1 1.1h1.5c.6 0-.5-.7-.5-.7s-1.2.1-1-.4zm2 0 .3-.4.6.5-.4.4zm-18.2-18.9.4-.4.6.6-.4.4zm29 130.3-1-.5-.3.5.6.3-.2.2.4.5.5-.5.3-.3zm-7.8-7.3-.4-.5-.6.5-.3.3.4.2.7.5.3-.5-.4-.3zm74.2-19.2c-.1-.5-.7-.7-.8-.8l-.2.6.2.1.1.5-.1.2.4.4q.6-.5.4-1m1-2h-1v-.9l1 .2zm23-7.8c.5-.3 1-.8 1 .4-.1 1.1-.6.7-1 1.1-.3.4-.6-1.1 0-1.5m5.1-4.3-.2-.7-.5.3.1.4q0 .3.2.5.1.2.4 0l-.1-.5zm-1.3.5.4 1.2.5-.2-.3-1.2zm-2.2 2.4h-.6c0 .4 0 1 .5 1l.2-.5zm-2.6-12-.4-.5q-.7-.2-1.5.4l.3.5q.7-.4 1-.4zm-27.7-32.4c-.4.4-1.3.6-1.3.6l-.3 1-.4.5v1c0 .7-1 1.1-1 1.1l-.4.5h-2.7c-1-.4-.3-1.6.3-1.5s-.1-1.7-.1-1.7l.8-.1s0-1.8.4-1.8q.3-.2-.5-1c-.4-.3-1-1.3-1.3-1.2h-2l-.3.6-1.1.2-.1 1c-.6.8-3 2.3-2-.2l.4-.7v-.9h-1.8s-1-.4-1-.8v-.9l-2.1-2.3-2.5-.3-.2-.5-1.5-.2c-1.8-1-3.4-.1-3 1.4.2 1.5.7 2.1-.3 2.1s-1.2-.8-1.2-.8-.8-.3-.8.1-.3 1.2 0 1.6-.4 1-.7.7-1-1.2-.9-1.5c.2-.3-1.4-2.2.2-2.5s0-1.2.5-1.4l.8-.4h.8l.5-.4-1.3-.2-.8-.1-1.5-.1a4 4 0 0 0-1.8 2.2c-.8 1.5-2.7-.6-2-1.4s-2.2-.1-2.7.3-2 .2-2 .2c-.3.9-1.7-.1-1.3-.7l.4-1-.5-.2-.6 1.2c-1.3 0-1.7.8-1.5 1.3.3.5-.4-.1-.6.6s.2.7.7 1c.6.3-.3.3.1.8s1.6 0 1 .7c-.8.7-2.1.4-2.1.4-.1 1-2 .7-2.2.4l-1.7-2.1-2-.1c-.1-1.4 1-.7 1.4-1.8s.6-3 .6-3-1.6 0-1.7.4-1.1.9-1.1.9-.8.3-.5.7-.6.6-.6.6.1.6-.1.9c-.8.8-2.8 0-3.1-.2l-1.2-.5-1.2-.8-1.4.6-.4.4h-1.5l-.1 1.2 2.7.3.2 2.5-1.1-.4h-.7l-.3-.6h-.6v2.1l.6.5.5.5 1 .1.2 1.3h2.5l.3.6h1.5l2.9 3-.2 1-.5.2c.2.7-1.3.3-1.3.3v.6l.7.1.7.4 1-1.7c1-.7 1.6.3 1.7 1 0 .5-.5.4-.5.4v1.5l.6.2c1 1.2-.4 1.9-.4 1.9l-.3 1c-.3.9-1.4.7-1.4.7l-.4.6-1.2.3 2.4.3q.5-1.2 1-.6c.4.4.4 1.1.4 1.1l.6.1-.1 1.1.6.2v3.3l.7.8c1.2-.5 1.2.3.6.7s-.2 2.2-.2 2.2l-.5.5v.8l-.6.4v1.2c-1-.5-2.2-.3-2.5 0-1-.6-2.8-.4-2.8 0 .6.9-.7 1-.7 1l-.7.9c.5 1-.5 1.1-.5 1.1v2l-1.2 1v2.7c0 .7 1.6.8 1.9.4s1.5.8 1.5.8h.9l.2-1.8-.6-.3v-3l1-1c1.2-.5.8 2.5.8 2.8 0 1.2.6 1 1 .8 1-.4.3 1.2-.5 1-.8 0-.3 1-.3 1l.5.3-1 .7-.7.9-1-.3-1.2-.1-.4-.7-.7-.1-.1 1.4-.5.6-1.2 1.2c1.6 0-.2 1.1-.6 1.1.9.3-.1 1.2-2.4.5v.7l-.8.1.7.9h.8l-.3 1.8c0 1.3-3.3.4-3.6 0v2h-.7l.1 1.2v1.7l1-.2v.7l2.7.1 3.9-4.1 2.3-.5c.2-1 1.2.2 1.2.2 1-.1 1.2.6 1.2.6l1.3.2c1 .3.4.4.5.8 0 .6.6.4.6.4l.2-1.3.6.1-.6-.7-1.1-.5-1.2-.5c-.8-1.1.2-1 1-.8h1.3s1.5 2 1.5 2.5.7.6.7.6h.9l.3.6h.9l.3.6h1.8v-.9l-1.6-.3-.1-1-1.2-.3c-.4-1.7.3-2.2.8-1.4h.6l-.2-1.4.7-.2-.2-2.2-.6-.2v-.7l2.5.1v-1.9h.8v.5l3.1.3 2.2-2.5c-.1-.2.2-.3 0-.5-.4-.3-.8 0-1.3-.3s0-2 0-2.5c-.2-.4 1.6-1 1.3 0-.3.8 0 1.3 0 1.3 1.3-1.3 2.4 0 2.3.4 0 .3.7.6 1.2.3s1.1.9 1 1.5c-.3.6-2 .5-2.2-.1q-.1-.7-.6-.1t-1.6.2l-.1-.2-2.2 2.5h.1c1.2.7.6 1.6.2 1.8s-1 .2-1 .2l-.3.4-2.6.2-.2 1c-1.2-.1-1.7 1.3-1.4 2s0 1.3 0 1.3l1 .5 1.5-.4c.2-1 1-1.2 1.8-1.8s2.1 1 1.7 1.9l-.4 1.1.1 1-1 .3-.8.4v.5h-2.8l-.4.5-1.3.1-.4.7h-1s-1.4.8-.8 1.6-2.5.7-3.2-.4c-.2 1-1.3 0-1.3 0l-1.1-.2-.1-1.5c-.2-1-2.1-1-2-.3 0 .7-3.6.3-3.6.3l-1.2.5-1.1.7-.1.5-1.8.2-.8.4-.3-.6h-.8l-.8 1c-2 .2-4 1.4-3.9 2 .2.4-.8 1-.8 1l-.9.2-.6 1-1.2.3-.2 2.2-.6.4v.9l-.7.2v.5h-1l.6 1.6.8.4c1.4.2.8 2 .8 2h.8l.4 1.1.8 1.7c.3 1.2 1.2.9 1.6.8s.8 1.2.8 1.2l4 .1s-.2.4.5.6 5.3.4 5.5.1c-.2-.9 2.5-1.1 3.6-.3 1 .8 2.6.3 2.6.3l1.5 1.8 1 2.3 1.7.5 1.2.3.4 1.7h.9l.3 1.2c1 .8-.3 2.5-.3 2.5v2.3l.8.4-.1.8 1.3 1.3h1.5l3.7 4.1 3 1 .5 1.6.8-.1.6-.5 2.4-.1 1.2-1.2 1.3-.2 11-9.4-1-.6v-2.2c1.9-1.3 2-3.7.3-3.9-1.3-.1-.7-1.5.5-1.7l.7-.3v-.9l2.3-2.1v-1.6l-5-4.2c-2.2-.8 0-5.7 1.5-5.6s-.1-7.4-.1-7.4l-.8-.4.2-2.5h-1.1l-1.8 2.4-.5 1.6c-.2 2.1-6.4 1.7-6.7 1.4s-2.4-1.2-2.4-1.2-1.6-1.3-1.9-1c-.3.5-1.7-.4-1.7-.1s-1.3-.8-1.3-.8l-2-.7 1.5-.3-.3-1.2 2.6 1.3c.3.4 1.6.3 1.6.3l.4.5s.8 0 1.3.5c.5.7 3.1.2 3.1.2l.7.6 1.1.4h3.1l.1-1.9.6-.6v-1.2l.6-.6v-1l.6-.2.1-2.2.5-.1v-4.9l-1.5-1.4c-.1.5-1.7.5-1.7.5s-.4.7-.7.7.4 1 .2 1.5-1 .6-1 .6l-1.5.4-.4.5h-1.6l-.2-1.3 1.8-.5 1-.5.5-1c.1-1 1.3-.9 1.3-.9s2.3-2 2.4-2.8c.1-1 .9-3.5 2.3-3.5h2.6c1-.4.7-1.7.7-1.7l1.3-.2.2.7s1.8.2 2 0c.2-.4.6-1 1-.8.6.3 2.2-.7 2.2-.7 0-.7 2.6-.4 2.6-.4l.3-1s-1.7-2.3-2-2.3-2-1.4-2.1-.9c-1.6-.4-1.5-2.6-1.5-2.6l-.6-1.4c0-.8-1.5-2.5-1.8-2.3a1.5 1.5 0 0 1 0-2.6c.4 0 1.4-1.5 1.4-1.5l.5-1.4 1.7-.5.2-1.3-1-.1s1-1.9 1.6-1.9 3.8 0 4-.2c.4-.2 1-1.8 1-2 0-.4.8-.5 1-.6.4 0 1-.9 1.3-1.3.2-.4-.5-3-1-2.5",
   "M320 242c.1 0 .3.5.6.4s.5.6.1.6q-.2.1-.2.5 0 .3-.3.8-.3.2-.7-.1-.4-.2-.9-.2c-.3 0 0 .6 0 .6s-1.6 0-1.3-.3q.6-.3.4-.4t0-.6c.1-.4.7-.2.5-.4s0-1.1.4-.6l.2-.5c-.2-.3 0-.3-.5-.5s-.1-1-.1-1v-.7c.2-.7 1.7-.8 1.8-.1v1.1l.5.2s-.1.4-.5.4 0 .2-.2.5l.2.4zm-5 .8c.3-.4.8-2.4 1.4-1.8s1 0 1 0 .3.3.1 1q-.2.9-.6 1.2l-1.2.4c-.4 0-.6-.8-.6-.8z",
 ];
+
+// ============================================================
+// SCENERY: every 100 metres look different. Rocks keep their size, only their picture changes.
+// ============================================================
+const GROUND = ["#6b5c4f", "#5f5b49", "#64605b", "#6a5650", "#545259", "#5e5047"];      // one colour for each part of the road
+const poly = (colour, ...points) => { ctx.fillStyle = colour; ctx.beginPath(); points.forEach(([x, y]) => ctx.lineTo(x, y)); ctx.fill(); };
+const line = (colour, width, ...points) => { ctx.strokeStyle = colour; ctx.lineWidth = width; ctx.beginPath(); points.forEach(([x, y]) => ctx.lineTo(x, y)); ctx.stroke(); };
+const oval = (x, y, a, b, colour) => { ctx.fillStyle = colour; ctx.beginPath(); ctx.ellipse(x, y, a, b, 0, 0, Math.PI * 2); ctx.fill(); };
+const blinking = n => Math.sin(performance.now() / 300 + n * 7) > 0.3;
+
+// What a rock looks like depends on where it stands.
+function rockLook(r) {
+  const n = random01(Math.round(r.x * 50)), part = clawLevel(r.x);
+  if (r.x < CAMP_X) return n < 0.4 ? "tree" : "stone";
+  if (part === 0) return n < 0.4 && r.r > 0.65 ? "tank" : "stone";
+  if (part === 1) return n < 0.65 ? "tree" : "stone";
+  if (part === 2) return n < 0.65 ? "wall" : "stone";
+  if (part === 3) return n < 0.7 ? "grave" : "tree";
+  if (part === 4) return n < 0.65 ? "machine" : "stone";
+  return n < 0.35 && r.r > 0.8 ? "wreck" : "stone";
+}
+function drawRock(rock) {
+  if (!rock.look) rock.look = rockLook(rock);
+  const { x, y, r, look } = rock, n = Math.round(x * 50), some = i => random01(n + i);
+  const grey = rock.grey + (x > GATE_X ? 30 : 8), stone = more => `rgb(${grey + more},${grey + more - 3},${grey + more})`;      // lighter on the car road
+  oval(x, y + r * 0.35, r * 1.12, r * 0.85, "rgba(0,0,0,0.22)");
+  if (look === "stone") {
+    const corner = (size, lift) => Array.from({ length: 8 }, (_, i) => { const a = i * Math.PI / 4 + 0.3, far = r * size * (0.84 + some(i) * 0.24); return [x + Math.cos(a) * far, y + Math.sin(a) * far - lift * r]; });
+    poly(stone(0), ...corner(1, 0)); poly(stone(18), ...corner(0.76, 0.16)); poly(stone(34), ...corner(0.38, 0.34));
+  } else if (look === "tree") {
+    const tall = 2.6 + some(1) * 1.3, lean = (some(2) - 0.5) * 1.1, bark = "#2b221d", top = y - tall;
+    oval(x, y + r * 0.15, r, r * 0.55, "#463a31");
+    poly(bark, [x - r * 0.34 - 0.08, y + r * 0.3], [x + lean * 0.6 - 0.07, y - tall * 0.6], [x + lean, top], [x + lean * 0.6 + 0.12, y - tall * 0.6], [x + r * 0.34 + 0.08, y + r * 0.3]);
+    for (let i = 0; i < 4; i++) {                                         // empty branches
+      const up = 0.42 + i * 0.14, side = i % 2 ? 1 : -1, bx = x + lean * up, by = y - tall * up, far = 0.55 + some(i + 5) * 0.6;
+      line(bark, 0.1, [bx, by], [bx + side * far * 0.6, by - 0.3], [bx + side * far, by - 0.8]); line(bark, 0.06, [bx + side * far * 0.6, by - 0.3], [bx + side * far * 1.1, by - 0.35]);
+    }
+  } else if (look === "wall") {
+    for (let i = 0; i < 5; i++) {                                         // broken bricks: every column has its own height
+      const wide = r * 0.42, high = r * (0.8 + some(i) * 1.3), bx = x - r * 1.05 + i * wide;
+      box(bx, y + r * 0.55 - high, wide + 0.02, high, i % 2 ? "#7a5d50" : "#73564a"); box(bx, y + r * 0.55 - high, wide + 0.02, 0.09, "#927262");
+      for (let k = 0.3; k < high; k += 0.3) box(bx, y + r * 0.55 - k, wide + 0.02, 0.035, "#54403a");
+    }
+  } else if (look === "grave") {
+    oval(x, y + r * 0.2, r, r * 0.6, "#4d3f39"); oval(x, y + r * 0.1, r * 0.82, r * 0.42, "#5d4c44");
+    const tall = 1 + r * 0.7; box(x - 0.08, y - tall, 0.16, tall, "#8a7358"); box(x - 0.42, y - tall * 0.72, 0.84, 0.15, "#8a7358");
+    if (some(3) < 0.5) { ctx.fillStyle = "#4b5340"; ctx.beginPath(); ctx.arc(x, y - tall + 0.08, 0.3, Math.PI, 0); ctx.fill(); box(x - 0.36, y - tall + 0.04, 0.72, 0.08, "#3b4232"); }      // a soldier's helmet
+  } else if (look === "machine") {
+    for (let i = 0; i < 8; i++) { ctx.save(); ctx.translate(x, y); ctx.rotate(i * Math.PI / 4 + some(1)); box(r * 0.75, -r * 0.16, r * 0.34, r * 0.32, "#3c3f49"); ctx.restore(); }      // a giant cogwheel
+    circle(x, y, r * 0.86, "#4b4f5b"); circle(x, y, r * 0.62, "#5b606d"); circle(x, y, r * 0.3, "#23252d");
+    if (some(4) < 0.6 && blinking(n)) { circle(x, y, r * 0.12 + 0.05, "#ff4a36"); circle(x, y, r * 0.3 + 0.15, "rgba(255,60,40,0.18)"); }
+  } else {                                                                // a burnt tank, or a burnt car on the last road
+    const tank = look === "tank", flip = some(2) < 0.5 ? -1 : 1, metal = tank ? "#3e3f33" : "#44342d";
+    ctx.save(); ctx.translate(x, y); ctx.scale(flip * r, r);
+    box(-1.15, 0.15, 2.3, 0.5, "#1d1b1a"); for (let i = 0; i < 5; i++) circle(-0.9 + i * 0.45, 0.45, 0.17, "#35322f");
+    box(-1.05, -0.25, 2.1, 0.5, metal); box(-1.05, -0.25, 2.1, 0.08, "#55554a");
+    if (tank) { box(-0.55, -0.7, 0.95, 0.5, "#48493b"); ctx.rotate(-0.1); box(0.3, -0.55, 1.3, 0.14, "#2b2c24"); } else { box(-0.6, -0.68, 1.05, 0.45, "#332722"); box(-0.45, -0.58, 0.35, 0.3, "#15110f"); box(0, -0.58, 0.35, 0.3, "#15110f"); }
+    ctx.restore();
+  }
+}
+
+// Small things on the ground. You can walk over them. They are always in the same place.
+const DECOR = Array.from({ length: 560 }, (_, n) => ({ n, x: 5 + random01(n + 300) * (BUNKER_X - 10), y: -10 + random01(n + 900) * 20, kind: random01(n + 1500) }))
+  .filter(d => Math.abs(d.x - CAMP_X) > 9 && !VILLAGE_X.some(x => Math.abs(d.x - x) < 9.5));
+const DECOR_KINDS = [["crater", "crater", "wire", "helmet", "bones"], ["grass", "grass", "stump", "crater", "grass"], ["bricks", "bricks", "crater", "paper", "wire"],
+  ["flowers", "bones", "grass", "flowers", "helmet"], ["cable", "hand", "cable", "crater", "metal"], ["tracks", "crater", "metal", "tracks", "bones"]];
+function drawDecor({ x, y, n, kind }) {
+  const what = x < CAMP_X ? (kind < 0.5 ? "grass" : "crater") : DECOR_KINDS[clawLevel(x)][Math.floor(kind * 5)], some = i => random01(n * 13 + i);
+  if (what === "crater") { const r = 0.7 + some(1) * 0.9; oval(x, y, r * 1.15, r * 0.75, "rgba(255,230,200,0.07)"); oval(x, y + 0.05, r, r * 0.6, "rgba(0,0,0,0.25)"); oval(x, y + 0.14, r * 0.7, r * 0.38, "rgba(0,0,0,0.25)"); }
+  else if (what === "wire") {
+    for (let i = 0; i < 3; i++) { const px = x + i * 1.1; line("#3a2c20", 0.1, [px - 0.25, y + 0.3], [px + 0.25, y - 0.45]); line("#3a2c20", 0.1, [px + 0.25, y + 0.3], [px - 0.25, y - 0.45]); }
+    line("#8f8f96", 0.035, [x, y - 0.1], [x + 0.4, y - 0.28], [x + 0.75, y + 0.02], [x + 1.1, y - 0.1], [x + 1.5, y - 0.3], [x + 1.9, y + 0.03], [x + 2.2, y - 0.1]);
+  } else if (what === "helmet") { ctx.fillStyle = "#4b5340"; ctx.beginPath(); ctx.arc(x, y, 0.27, Math.PI, 0); ctx.fill(); box(x - 0.33, y - 0.03, 0.66, 0.08, "#3b4232"); }
+  else if (what === "bones") { for (let i = 0; i < 4; i++) box(x + i * 0.17, y - 0.16 + Math.abs(i - 1.5) * 0.05, 0.07, 0.36, "#a89c86"); box(x - 0.1, y - 0.01, 0.8, 0.07, "#a89c86"); circle(x - 0.25, y, 0.16, "#b5a992"); box(x - 0.33, y - 0.03, 0.05, 0.06, "#3a3029"); box(x - 0.23, y - 0.03, 0.05, 0.06, "#3a3029"); }
+  else if (what === "grass" || what === "flowers") {
+    for (let i = 0; i < 6; i++) { const gx = x + (some(i) - 0.5) * 0.9, lean = Math.sin(performance.now() / 900 + gx) * 0.06; line(what === "grass" ? "#8b7f52" : "#55603e", 0.045, [gx, y + some(i + 9) * 0.2], [gx + lean, y - 0.28 - some(i + 4) * 0.2]); if (what === "flowers" && i % 2) circle(gx + lean, y - 0.34 - some(i + 4) * 0.2, 0.085, "#b8453a"); }
+  } else if (what === "stump") { oval(x, y + 0.14, 0.44, 0.24, "#2b221d"); box(x - 0.4, y - 0.18, 0.8, 0.32, "#3a2e26"); oval(x, y - 0.18, 0.4, 0.2, "#8a7358"); oval(x, y - 0.18, 0.22, 0.1, "#6f5b44"); }
+  else if (what === "bricks") for (let i = 0; i < 7; i++) box(x + (some(i) - 0.5) * 1.5, y + (some(i + 9) - 0.5) * 0.8, 0.28, 0.15, i % 2 ? "#7f5d4f" : "#6a4d43");
+  else if (what === "paper") for (let i = 0; i < 4; i++) box(x + (some(i) - 0.5) * 1.6, y + (some(i + 9) - 0.5) * 0.9, 0.2, 0.15, "rgba(225,218,200,0.5)");
+  else if (what === "cable") { ctx.strokeStyle = "#23252d"; ctx.lineWidth = 0.13; ctx.beginPath(); ctx.moveTo(x - 1.5, y); ctx.bezierCurveTo(x - 0.5, y - 1.2 * some(1), x + 0.3, y + 1.3 * some(2), x + 1.5, y - 0.2); ctx.stroke(); if (random01(Math.floor(performance.now() / 90) + n) > 0.93) for (let i = 0; i < 4; i++) box(x + 1.4 + rand(-0.25, 0.25), y - 0.2 + rand(-0.25, 0.25), 0.06, 0.06, "#bfe3ff"); }
+  else if (what === "hand") { box(x - 0.13, y - 0.45, 0.26, 0.55, "#70757f"); for (let i = 0; i < 4; i++) box(x - 0.24 + i * 0.13, y - 0.8 + Math.abs(i - 1.5) * 0.08, 0.08, 0.4, "#8d939e"); oval(x, y + 0.1, 0.35, 0.13, "rgba(0,0,0,0.3)"); }      // a robot's hand in the sand
+  else if (what === "metal") for (let i = 0; i < 5; i++) box(x + (some(i) - 0.5) * 1.2, y + (some(i + 9) - 0.5) * 0.6, 0.1 + some(i + 3) * 0.35, 0.1, i % 2 ? "#6b707b" : "#4a4e59");
+  else for (const side of [-0.35, 0.35]) for (let i = 0; i < 12; i++) box(x - 2.5 + i * 0.42, y + side, 0.26, 0.16, "rgba(0,0,0,0.16)");      // tyre tracks
+}
+function drawSigns(sees) {                                           // which village comes next
+  for (const [x, words] of [[CAMP_X + 8.5, VILLAGE_NAMES[0]], ...VILLAGE_X.map((v, i) => [v + 9.7, VILLAGE_NAMES[i + 1] || "ბუნკერი"])]) {
+    if (!sees(x)) continue;
+    box(x - 0.06, -3.2, 0.12, 1.7, "#3a2c20"); poly("#8a7358", [x - 1.3, -4], [x + 1.25, -4], [x + 1.6, -3.68], [x + 1.25, -3.36], [x - 1.3, -3.36]);
+    ctx.fillStyle = "#1d1712"; ctx.font = "0.38px sans-serif"; ctx.textAlign = "center"; ctx.fillText(words, x, -3.55);
+  }
+}
+function drawFire(x, y) {
+  const now = performance.now();
+  circle(x, y, 1.3 + Math.sin(now / 120) * 0.1, "rgba(255,150,50,0.18)");
+  line("#3a2719", 0.16, [x - 0.45, y + 0.25], [x + 0.45, y + 0.08]); line("#3a2719", 0.16, [x - 0.45, y + 0.08], [x + 0.45, y + 0.25]);
+  for (const [wide, high, colour, n] of [[0.36, 1, "#e2571f", 0], [0.26, 0.74, "#ff9a3c", 1.7], [0.14, 0.44, "#ffe08a", 3.1]]) {      // three flames
+    const tip = x + Math.sin(now / 110 + n) * 0.1, h = high + Math.sin(now / 70 + n) * 0.1;
+    ctx.fillStyle = colour; ctx.beginPath(); ctx.moveTo(x - wide, y + 0.12); ctx.quadraticCurveTo(x - wide, y - h * 0.45, tip, y - h); ctx.quadraticCurveTo(x + wide, y - h * 0.45, x + wide, y + 0.12); ctx.fill();
+  }
+  for (let i = 0; i < 7; i++) { const part = (now / 1900 + random01(i)) % 1; ctx.globalAlpha = 1 - part; box(x + Math.sin(part * 5 + i * 2) * 0.35, y - 0.5 - part * 2.4, 0.06, 0.06, "#ffb45a"); }      // sparks fly up
+  ctx.globalAlpha = 1;
+}
+// Every village has its own building, so you always know where you are.
+function drawLandmark(number, x) {
+  const now = performance.now(), ground = -5.5;
+  if (number === 0) {                                                // Dust End: an old water tower
+    for (const side of [-1, 1]) line("#3a2c20", 0.16, [x + side * 1.1, ground], [x + side * 0.7, ground - 2]); line("#3a2c20", 0.1, [x - 1, ground - 0.3], [x + 0.75, ground - 1.7]); line("#3a2c20", 0.1, [x + 1, ground - 0.3], [x - 0.75, ground - 1.7]);
+    box(x - 1.1, ground - 3.5, 2.2, 1.6, "#6b5b4b"); for (const y of [3.3, 2.7, 2.1]) box(x - 1.1, ground - y, 2.2, 0.08, "#46392e"); poly("#4a3a30", [x - 1.3, ground - 3.5], [x, ground - 4.3], [x + 1.3, ground - 3.5]);
+    if (now % 1600 < 500) box(x - 0.03, ground - 1.85 + now % 1600 / 500 * 1.8, 0.07, 0.13, "#9cc4dd");      // it drips
+  } else if (number === 1) {                                         // Old Mill: the sails still turn
+    poly("#7d6f5f", [x - 1.15, ground], [x - 0.75, ground - 2.9], [x + 0.75, ground - 2.9], [x + 1.15, ground]); poly("#4a3328", [x - 0.95, ground - 2.9], [x, ground - 3.8], [x + 0.95, ground - 2.9]); box(x - 0.3, ground - 1, 0.6, 1, "#2b2018");
+    ctx.save(); ctx.translate(x, ground - 2.7); ctx.rotate(now / 3600);
+    for (let i = 0; i < 4; i++) { ctx.rotate(Math.PI / 2); box(0, -0.05, 2.1, 0.1, "#33261d"); if (i !== 2) box(0.5, 0.05, 1.55, 0.42, "rgba(205,195,170,0.55)"); } ctx.restore(); circle(x, ground - 2.7, 0.14, "#33261d");
+  } else if (number === 2) {                                         // Saint Vera: a small church with candles
+    box(x - 1.3, ground - 1.9, 2.6, 1.9, "#a39a8a"); poly("#54453d", [x - 1.5, ground - 1.9], [x, ground - 2.7], [x + 1.5, ground - 1.9]); box(x - 0.4, ground - 3.3, 0.8, 1.1, "#8f8678"); poly("#54453d", [x - 0.55, ground - 3.3], [x, ground - 4.2], [x + 0.55, ground - 3.3]);
+    box(x - 0.04, ground - 4.75, 0.08, 0.6, "#d8b25a"); box(x - 0.19, ground - 4.6, 0.38, 0.08, "#d8b25a"); box(x - 0.3, ground - 0.95, 0.6, 0.95, "#2b2018");
+    for (const side of [-0.85, 0.85]) { box(x + side - 0.17, ground - 1.45, 0.34, 0.7, "#ffcf7d"); box(x + side - 0.02, ground - 1.45, 0.04, 0.7, "#6b5b4b"); }
+  } else if (number === 3) {                                         // Iron Bridge: a piece of the bridge, broken on one side
+    box(x - 2.4, ground - 0.9, 4.3, 0.28, "#565b66"); box(x - 2.4, ground - 2.3, 3.4, 0.18, "#6a707c"); for (const post of [-2.2, 0.6]) box(x + post, ground - 2.3, 0.2, 2.4, "#474c57");
+    for (let i = 0; i < 4; i++) line("#6a707c", 0.1, [x - 2.1 + i * 0.75, ground - (i % 2 ? 2.2 : 0.8)], [x - 1.35 + i * 0.75, ground - (i % 2 ? 0.8 : 2.2)]); line("#6a707c", 0.12, [x + 1, ground - 2.2], [x + 1.7, ground - 1.6]); line("#565b66", 0.2, [x + 1.9, ground - 0.8], [x + 2.4, ground - 0.1]);
+  } else {                                                           // Gori: the fortress
+    box(x - 2.1, ground - 1.6, 4.2, 1.6, "#7f7462"); for (let i = 0; i < 6; i++) box(x - 2.1 + i * 0.76, ground - 1.95, 0.42, 0.36, "#7f7462");
+    for (const side of [-1.9, 1.9]) { box(x + side - 0.55, ground - 2.8, 1.1, 2.8, "#8d816e"); for (let i = 0; i < 3; i++) box(x + side - 0.55 + i * 0.42, ground - 3.1, 0.26, 0.32, "#8d816e"); box(x + side - 0.08, ground - 2.2, 0.16, 0.5, "#2b2018"); }
+    for (let i = 0; i < 9; i++) box(x - 1.3 + random01(i + 40) * 2.5, ground - 0.2 - random01(i + 60) * 1.2, 0.34, 0.07, "#6a604f");
+    ctx.fillStyle = "#2b2018"; ctx.beginPath(); ctx.arc(x, ground - 0.7, 0.45, Math.PI, 0); ctx.fill(); box(x - 0.45, ground - 0.7, 0.9, 0.7, "#2b2018");
+    for (const side of [-0.85, 0.85]) { circle(x + side, ground - 1, 0.3 + Math.sin(now / 100 + side) * 0.04, "rgba(255,150,50,0.25)"); circle(x + side, ground - 1, 0.1, "#ffb45a"); }
+  }
+}
+// Ash falls all the time. It moves with the world when you walk.
+function drawAsh(w, h, unit) {
+  const now = performance.now() / 1000;
+  for (let i = 0; i < 46; i++) {
+    const near = 0.5 + random01(i) * 0.8, size = unit * 0.045 * near;
+    const x = random01(i + 50) * w + Math.sin(now * 0.7 + i) * unit * 0.4 - now * unit * 0.5 * near - view.x * unit * near, y = random01(i + 99) * h + now * unit * 0.55 * near - view.y * unit * near;
+    ctx.fillStyle = `rgba(214,204,192,${0.16 + 0.2 * random01(i + 7)})`; ctx.fillRect((x % w + w) % w, (y % h + h) % h, size, size);
+  }
+}
+
+// ============================================================
+// HITS: sparks, smoke, broken robots and a shaking screen
+// ============================================================
+const SHAKE = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1;      // make this 0 if you don't like the shaking
+let bits = [], wrecks = [], shaking = 0, hurtAt = -9;
+const clock = () => performance.now() / 1000;
+function shakeScreen(power) { shaking = Math.max(shaking, power * SHAKE); }
+function sparks(thing, count, colours = ["#ffe680", "#ff9a3c", "#fff6d8"], power = 5, life = 0.45, size = 0.09, fall = 9) {
+  for (let i = 0; i < count; i++) {
+    const a = Math.random() * Math.PI * 2, speed = power * rand(0.3, 1);
+    bits.push({ x: thing.x, y: thing.y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed * 0.8 - power * 0.25, born: clock(), life: life * rand(0.5, 1.2), size: size * rand(0.7, 1.5), fall, colour: pick(colours) });
+  }
+  if (bits.length > 260) bits.splice(0, bits.length - 260);
+}
+const smoke = (thing, count, size = 0.3) => sparks(thing, count, ["rgba(40,36,36,0.5)", "rgba(70,64,62,0.4)"], 1.1, 1.3, size, -1);
+function hitMetal(thing) { sounds.clang(thing); sparks(thing, 5); }
+function breakRobot(thing) {
+  if (slotNumber !== null) slots[slotNumber].broken = (slots[slotNumber].broken || 0) + 1;
+  const big = (thing.r || 0.4) > 0.6 || thing.health > -99 && chapter === 3 && thing.revealed;
+  sounds.robotDies(thing);
+  sparks(thing, big ? 60 : 18, undefined, big ? 9 : 6, big ? 0.9 : 0.5, big ? 0.14 : 0.1); smoke(thing, big ? 16 : 5, big ? 0.55 : 0.3);
+  sparks(thing, big ? 16 : 7, ["#70757f", "#4a4e59", "#8d939e"], big ? 7 : 4.5, 0.7, 0.14);
+  if (big) sounds.boom(0.8);
+  shakeScreen(big ? 1 : 0.22);
+  wrecks.push({ x: thing.x, y: thing.y, size: big ? 1.9 : thing.revealed ? 1.15 : 0.8 + 0.1 * (thing.level || 0), n: Math.floor(Math.random() * 9999), born: clock() });
+  if (wrecks.length > 45) wrecks.shift();
+}
+function drawWrecks() {
+  for (const w of wrecks) {
+    if (Math.abs(w.x - view.x) > 20) continue;
+    const some = i => random01(w.n + i), age = clock() - w.born;
+    oval(w.x, w.y + 0.15, w.size * 0.75, w.size * 0.45, "rgba(0,0,0,0.3)");
+    for (let i = 0; i < 9; i++) { ctx.save(); ctx.translate(w.x + (some(i) - 0.5) * w.size * 1.2, w.y + 0.1 + (some(i + 20) - 0.5) * w.size * 0.7); ctx.rotate(some(i + 40) * 3); box(-0.14 * w.size, -0.06 * w.size, 0.28 * w.size, 0.13 * w.size, ["#6b707b", "#4a4e59", "#33363f"][i % 3]); ctx.restore(); }
+    if (age < 12) for (let i = 0; i < 3; i++) { const part = (age / 2.4 + i / 3) % 1; circle(w.x + Math.sin(part * 3 + i) * 0.25, w.y - part * 1.7, (0.14 + part * 0.35) * w.size, `rgba(45,42,44,${0.3 * (1 - part) * (1 - age / 12)})`); }
+    if (age < 5 && Math.sin(age * 13) > 0) circle(w.x + 0.1, w.y, 0.06, "#ff4a36");           // its eye goes out
+  }
+}
+function drawBits() {
+  const now = clock();
+  bits = bits.filter(b => now - b.born < b.life);
+  for (const b of bits) {
+    const age = now - b.born, size = b.size * (b.fall < 0 ? 1 + age * 1.5 : 1 - age / b.life * 0.6);
+    ctx.globalAlpha = Math.min(1, 2 * (1 - age / b.life));
+    const x = b.x + b.vx * age, y = b.y + b.vy * age + b.fall * age * age / 2;
+    b.fall < 0 ? circle(x, y, size, b.colour) : box(x - size / 2, y - size / 2, size, size, b.colour);
+  }
+  ctx.globalAlpha = 1;
+}
+function drawBullets() {                                             // a bright streak, so you can see where it goes
+  for (const b of bullets) { line("rgba(255,190,90,0.35)", 0.2, [b.x - b.dx * 1.1, b.y - b.dy * 1.1], [b.x, b.y]); line("#ffe680", 0.13, [b.x - b.dx * 0.55, b.y - b.dy * 0.55], [b.x, b.y]); circle(b.x, b.y, 0.11, "#fff6d8"); }
+}
+// Red edges when something bites you. They come back softly when you are almost dead.
+function drawHurt(w, h) {
+  const fresh = Math.max(0, 1 - (clock() - hurtAt) / 0.6) * 0.6, weak = player.health < maxHealth() * 0.3 ? 0.2 + 0.1 * Math.sin(clock() * 5) : 0, red = Math.max(fresh, weak);
+  if (red < 0.02) return;
+  const edge = ctx.createRadialGradient(w / 2, h / 2, h * 0.32, w / 2, h / 2, Math.hypot(w, h) * 0.52);
+  edge.addColorStop(0, "rgba(190,20,10,0)"); edge.addColorStop(1, `rgba(190,20,10,${red})`);
+  ctx.fillStyle = edge; ctx.fillRect(0, 0, w, h);
+}
+
+// ============================================================
+// MORE FILMS: every ending has its own. The words are in the lists, the pictures are below.
+// ============================================================
+// Ending 2: you found the robot. Graves, the first morning, and a voice on the radio.
+const winFilm = name => [
+  [6, name + " რობოტი იყო. ყველაფერი დასრულდა.", drawFaces, (every, t, before) => { if (at(0.3, t, before)) sounds.goodEnding(); }],
+  [7.5, "ბუნკერის გვერდით საფლავებს თხრით. პირველი ლენასია.", drawGraves(Math.max(1, mystery.dead.length)), (every, t, before) => { every(1.1, () => hiss(420, 0.16, 0.35)); if (at(2.5, t, before)) sounds.humanDies(); }],
+  [8.5, "კარი იღება. რამდენი ხანია, მზე არ გინახავთ.", drawDawn, (every, t, before) => { if (at(0.4, t, before)) sounds.stamp(); if (t < 6) every(0.36, sounds.step); if (at(2.2, t, before)) sounds.goodEnding(); }],
+  [8, "", drawRadioAnswer, (every, t, before) => { if (at(0.8, t, before)) hiss(1800, 1.4, 0.25); if (t > 2 && t < 5.5) every(0.24, () => tone("triangle", rand(250, 330), rand(210, 260), 0.14, 0.16)); if (at(6, t, before)) sounds.trust(); }]
+];
+// Ending 3: nobody found it. It opens the door from the inside.
+const loseFilm = robot => [
+  [8.5, "ღამით ის ბუნკერის კარს შიგნიდან აღებს.", drawLetIn(makePicture(THIRD, robot.coat || "#6e6040", robot.hair || "#55492f")), (every, t, before) => { if (at(1.4, t, before)) sounds.stamp(); if (t > 2.4) every(0.19, sounds.step); if (at(4.6, t, before)) sounds.glitch(); every(1, () => sounds.heartbeat(0.7)); }]
+];
+// Ending 4: you did not save enough people.
+const DOOR_FILM = [
+  [6.5, "აკაკუნებ. ბუნკერიდან არავინ გპასუხობს.", drawOutside(false), (every, t) => { if (t % 2 < 0.9) every(0.3, () => hiss(220, 0.1, 0.8)); }],
+  [8, "ღამდება. ქვიშის ქვეშ წიკწიკი ისმის.", drawOutside(true), (every, t, before) => { every(Math.max(0.12, 0.7 - t * 0.08), () => tone("square", 3200, 2600, 0.03, 0.03 + t * 0.012, 0, rand(-1, 1))); every(1.1, () => sounds.heartbeat(0.3 + t * 0.06)); if (at(7.2, t, before)) sounds.reveal(); }]
+];
+
+function drawGraves(count) {
+  return (w, mid, t, big, step) => {
+    const sky = ctx.createLinearGradient(0, 80, 0, 440); sky.addColorStop(0, "#20222f"); sky.addColorStop(1, "#8a5a4a");
+    ctx.fillStyle = sky; ctx.fillRect(0, 60, w, 400);
+    for (let i = 0; i < 14; i++) { const h = 20 + random01(i + 3) * 60; oval(i * w / 12, 440, 120, h, "#2b2630"); }
+    box(0, 430, w, 180, "#4f433b"); box(mid - 640, 250, 210, 190, "#3c3f49"); box(mid - 575, 310, 80, 130, "#1b1c22"); box(mid - 650, 236, 230, 18, "#4b4f5b");      // the bunker
+    [player.picture, ...arriving].slice(0, 15).forEach((picture, i, all) => big(picture, mid + (i - (all.length - 1) / 2) * Math.min(64, 860 / all.length), 462 + i % 2 * 9, 50));
+    const shown = Math.min(count, 9), gap = Math.min(118, 760 / shown);
+    for (let i = 0; i < shown; i++) {
+      const x = mid + (i - (shown - 1) / 2) * gap, up = Math.max(0, Math.min(1, t * 1.6 - i * 0.35)), y = 548;
+      oval(x, y, 44 * up, 13 * up, "#3a302a"); if (!up) continue;
+      box(x - 5, y - 92 * up, 10, 92 * up, "#9a8263"); box(x - 27, y - 68 * up, 54, 9, "#9a8263");
+      if (i === 0) { ctx.fillStyle = "#55492f"; ctx.beginPath(); ctx.arc(x, y - 88 * up, 19, Math.PI, 0); ctx.fill(); box(x - 23, y - 90 * up, 46, 6, "#3d3422"); box(x - 4, y - 102 * up, 8, 6, "#d11"); }      // Lena's helmet
+    }
+    for (let i = 0; i < 30; i++) box((random01(i) * w - t * 26 + 4000) % w, 90 + (random01(i + 50) * 480 + t * 22) % 480, 3, 3, "rgba(214,204,192,0.4)");
+  };
+}
+function drawDawn(w, mid, t, big, step) {
+  const up = Math.min(1, t / 7), sky = ctx.createLinearGradient(0, 60, 0, 470);
+  sky.addColorStop(0, `rgb(${40 + 70 * up},${50 + 80 * up},${80 + 80 * up})`); sky.addColorStop(1, `rgb(${190 + 60 * up},${110 + 80 * up},${70 + 50 * up})`);
+  ctx.fillStyle = sky; ctx.fillRect(0, 60, w, 420);
+  const sunX = mid + 300, sunY = 470 - 190 * up;
+  for (let i = 3; i > 0; i--) circle(sunX, sunY, 50 + i * 34, `rgba(255,226,160,${0.13 * up})`); circle(sunX, sunY, 50, "#fff0c2");
+  for (let i = 0; i < 12; i++) oval(i * w / 10, 475, 130, 26 + random01(i + 8) * 62, `rgb(${70 + 30 * up},${52 + 24 * up},${56 + 14 * up})`);
+  box(0, 462, w, 150, `rgb(${88 + 45 * up},${72 + 38 * up},${58 + 24 * up})`);
+  for (let i = 0; i < 26; i++) line("#5f7a3c", 3, [random01(i) * w, 500 + random01(i + 30) * 85], [random01(i) * w + Math.sin(t + i) * 3, 500 + random01(i + 30) * 85 - 13 * up]);      // something is growing again
+  box(mid - 660, 210, 220, 290, "#565b66"); box(mid - 672, 196, 244, 20, "#6a707c"); box(mid - 590, 290, 100, 210, "#14151a");
+  box(mid - 590 - 92 * Math.min(1, t / 1.2), 290, 100, 210, "#777d88");                 // the door slides open
+  const all = [player.picture, ...arriving];
+  all.forEach((picture, i) => {
+    const goal = mid + 190 - i * Math.min(44, 640 / all.length), x = Math.min(goal, mid - 545 + Math.max(0, t - 1.2 - i * 0.22) * 190);
+    if (t > 1.2 + i * 0.22) big(picture, x, 530 + i % 3 * 17 - (x < goal ? step(i) : 0), 60);
+  });
+}
+function drawRadioAnswer(w, mid, t) {
+  box(0, 60, w, 540, "#07090a");
+  const on = t > 0.8, blink = on && Math.sin(t * 7) > -0.5;
+  box(mid - 110, 250, 220, 120, "#2f3a30"); box(mid - 96, 264, 108, 92, "#1a211b"); for (let i = 0; i < 6; i++) box(mid - 90, 272 + i * 14, 96, 5, "#2f3a30"); circle(mid + 62, 326, 20, "#1a211b"); line("#8d939e", 4, [mid + 92, 250], [mid + 122, 120]);
+  circle(mid + 62, 282, 8, blink ? "#7dff8a" : "#23422a"); if (blink) circle(mid + 62, 282, 24, "rgba(125,255,138,0.14)");
+  if (on) for (let i = 0; i < 3; i++) { const ring = (t * 0.6 + i / 3) % 1; ctx.strokeStyle = `rgba(125,255,138,${(1 - ring) * 0.6})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(mid + 122, 120, 8 + ring * 70, 0, 7); ctx.stroke(); }
+  const words = "„აქ ადამიანები ვართ. თქვენც ადამიანები ხართ?“";
+  text(words.slice(0, Math.floor(Math.max(0, t - 2) * 14)), mid, 460, 28, "#bff0c6");
+}
+function drawLetIn(third) {
+  return (w, mid, t, big, step) => {
+    const open = Math.max(0, Math.min(1, (t - 1.4) / 0.9)), shade = drawRoom(w, mid, 0.62 - (Math.sin(t * 31) > 0.92 ? 0.3 : 0), 0), eyes = [];
+    box(mid - 560, 260, 120, 240, "#8c2f1f"); box(mid - 560, 260, 120, 240 * (1 - open), "#555b66"); box(mid - 572, 248, 144, 12, "#3f444d");
+    poly(`rgba(190,60,35,${0.3 * open})`, [mid - 440, 270], [mid + 160, 600], [mid - 440, 600]);
+    big(third, mid - 385, 512, 84);
+    for (let i = 0; i < 9; i++) {                                     // children with teddy bears. All of them are the same child.
+      const start = 2.4 + i * 0.5; if (t < start) continue;
+      const goal = mid + 330 - i * 76, x = Math.min(goal, mid - 500 + (t - start) * 300);
+      big(childPicture, x, 545 + i % 3 * 16 - (x < goal ? step(i, 12) : 0), 60);
+      if (x >= goal && t > 6.3) eyes.push([x - 11, 545 + i % 3 * 16 - 54], [x + 4, 545 + i % 3 * 16 - 54]);      // and then their eyes
+    }
+    shade();
+    eyes.forEach(([x, y]) => { circle(x, y, 9, "rgba(255,50,30,0.25)"); circle(x, y, 4, "#ff3b22"); });
+    if (t > 4.6) text("„შეიძლება შემოვიდეთ?“", mid, 205, 30, YELLOW);
+  };
+}
+function drawOutside(night) {
+  return (w, mid, t, big, step) => {
+    const dark = night ? Math.min(1, t / 4) : 0, mix = (a, b) => Math.round(a + (b - a) * dark), sky = ctx.createLinearGradient(0, 60, 0, 480);
+    sky.addColorStop(0, `rgb(${mix(52, 8)},${mix(44, 8)},${mix(58, 16)})`); sky.addColorStop(1, `rgb(${mix(168, 26)},${mix(92, 20)},${mix(62, 30)})`);
+    ctx.fillStyle = sky; ctx.fillRect(0, 60, w, 440); box(0, 470, w, 140, `rgb(${mix(88, 30)},${mix(74, 26)},${mix(62, 28)})`);
+    box(mid - 330, 120, 660, 360, `rgb(${mix(84, 34)},${mix(88, 36)},${mix(98, 44)})`); box(mid - 350, 104, 700, 24, `rgb(${mix(104, 44)},${mix(110, 46)},${mix(122, 54)})`);
+    box(mid - 120, 190, 240, 290, `rgb(${mix(62, 24)},${mix(66, 26)},${mix(76, 32)})`); box(mid - 3, 190, 6, 290, "#15161b");
+    for (let i = 0; i < 12; i++) box(mid - 120 + i * 20, 176, 20, 14, i % 2 ? "#1d1b1a" : `rgb(${mix(242, 92)},${mix(191, 72)},${mix(77, 30)})`);
+    circle(mid, 150, 8, Math.sin(t * 4) > 0 ? "#ff3b22" : "#4a0f0a");                 // a red lamp: closed
+    const knock = !night && t % 2 < 0.9 ? Math.abs(Math.sin(t * 10.5)) * 9 : 0;
+    big(player.picture, mid + (night ? Math.sin(t * 1.3) * 18 : -34 + knock), 520, 84, night && Math.sin(t * 2.2) < 0);
+    box(0, 60, w, 540, `rgba(5,5,10,${dark * 0.5})`);
+    if (night) for (let i = 0; i < 26; i++) {                          // eyes, more and more of them
+      if (t < 1.6 + i * 0.2) continue;
+      const side = i % 2 ? 1 : -1, x = mid + side * (170 + random01(i) * (w / 2 - 190)), y = 490 + random01(i + 9) * 92, size = 3 + random01(i + 5) * 3;
+      if (Math.sin(t * 2 + i * 5) > -0.9) for (const eye of [-1, 1]) { circle(x + eye * size * 2, y, size * 2.2, "rgba(255,40,20,0.2)"); circle(x + eye * size * 2, y, size, "#ff4a36"); }
+    }
+  };
+}
+
+// The picture behind the title
+function drawTitleArt(w, tall) {
+  const t = clock(), mid = w / 2, moonX = mid + w * 0.3;
+  const sky = ctx.createLinearGradient(0, 0, 0, 560); sky.addColorStop(0, "#07080f"); sky.addColorStop(1, "#3a211f");
+  ctx.fillStyle = sky; ctx.fillRect(0, -700, w, 1300);
+  for (let i = 0; i < 60; i++) { ctx.globalAlpha = 0.25 + 0.5 * Math.abs(Math.sin(t * 0.7 + i)); box(random01(i) * w, random01(i + 70) * 400, 2, 2, "#cfd6e6"); } ctx.globalAlpha = 1;
+  circle(moonX, 128, 86, "rgba(220,205,180,0.06)"); circle(moonX, 128, 60, "#cbbfa8"); circle(moonX - 16, 114, 11, "#b5a992"); circle(moonX + 20, 142, 15, "#b5a992"); circle(moonX + 12, 104, 7, "#b5a992");
+  for (let layer = 0; layer < 2; layer++) for (let i = 0; i * 74 < w + 160; i++) {                    // ruins, slowly passing by
+    const n = i + Math.floor(t * (3 + layer * 5) / 74) + layer * 500, x = i * 74 - t * (3 + layer * 5) % 74 - 80, h = (70 + random01(n) * 190) * (layer ? 0.55 : 1);
+    const colour = layer ? "#120e13" : "#1d151a"; box(x, 560 - h, 56, h + 10, colour); if (random01(n + 7) > 0.5) poly(colour, [x, 561 - h], [x + 56, 561 - h], [x + 56 * random01(n + 3), 530 - h]);
+    if (!layer && random01(n + 11) > 0.82) box(x + 22, 590 - h, 8, 10, Math.sin(t * 3 + n) > -0.8 ? "#8c6a35" : "#1d151a");
+  }
+  box(0, 560, w, tall + 900, "#171216");
+  for (let i = 0; i < 9; i++) {                                       // something is watching you
+    const open = Math.sin(t * 0.55 + i * 1.9); if (open < 0.15) continue;
+    const x = (i + 0.3 + random01(i) * 0.5) * w / 9, y = 585 + random01(i + 4) * 105; if (Math.abs(x - mid) < 250) continue;
+    for (const eye of [-7, 7]) { circle(x + eye, y, 9, "rgba(255,40,20,0.16)"); ctx.fillStyle = "#ff4a36"; ctx.beginPath(); ctx.ellipse(x + eye, y, 3.6, 3.6 * Math.min(1, (open - 0.15) * 7), 0, 0, 7); ctx.fill(); }
+  }
+  for (let i = 0; i < 40; i++) box((random01(i) * w - t * (14 + i % 5 * 5) + 90000) % w, (random01(i + 50) * tall + t * 18) % tall, 2.5, 2.5, "rgba(214,204,192,0.28)");
+  box(0, -700, w, tall + 1600, "rgba(6,6,11,0.42)");
+}
+
+// ============================================================
+// MUSIC: a sad waltz in the villages, a fast beat in a fight. Made with code, like all the sounds.
+// ============================================================
+const MUSIC = 1;                                                       // 0 turns the music off, 0.5 makes it quieter
+const song = { mood: "", next: 0, beat: 0, fightUntil: 0 };
+const BEAT = { menu: 0.5, village: 0.37, fight: 0.17, road: 4.6, bunker: 3.4 };                  // seconds between two notes
+const LOW_A = 220, WALTZ = [[LOW_A / 2, LOW_A, LOW_A * 1.189, LOW_A * 1.498], [LOW_A / 2, LOW_A, LOW_A * 1.189, LOW_A * 1.498], [LOW_A * 0.667, LOW_A * 1.335, LOW_A * 1.587, LOW_A * 2], [LOW_A / 2, LOW_A, LOW_A * 1.189, LOW_A * 1.498],
+  [LOW_A * 0.667, LOW_A * 1.335, LOW_A * 1.587, LOW_A * 2], [LOW_A / 2, LOW_A, LOW_A * 1.189, LOW_A * 1.498], [LOW_A * 0.749, LOW_A * 1.498, LOW_A * 1.888, LOW_A * 2.245], [LOW_A / 2, LOW_A, LOW_A * 1.189, LOW_A * 1.498]];      // bass note and chord
+const MELODY = [12, 0, 15, 19, 0, 15, 17, 0, 20, 19, 0, 0, 20, 0, 17, 15, 0, 12, 14, 0, 11, 12, 0, 0];             // steps above the low A. 0 is silence
+const FIGHT_BASS = [55, 0, 55, 65.4, 55, 0, 82.4, 0, 55, 0, 55, 65.4, 73.4, 0, 69.3, 0];
+const play = (type, from, to, length, volume, delay, side) => tone(type, from, to, length, volume * MUSIC, delay, side);
+function waltz(beat, wait, type, loud) {
+  const [bass, ...chord] = WALTZ[Math.floor(beat / 3) % 8], note = MELODY[beat % 24];
+  if (beat % 3 === 0) play("triangle", bass, bass, 0.7, 0.15 * loud, wait); else chord.slice(0, 2).forEach((pitch, i) => play("triangle", pitch, pitch, 0.28, 0.045 * loud, wait + i * 0.015, i - 0.5));
+  if (note && Math.floor(beat / 24) % 3 !== 2) play(type, LOW_A * Math.pow(2, note / 12), LOW_A * Math.pow(2, note / 12), 0.85, 0.085 * loud, wait, 0.25);       // the third time only the chords play
+}
+const SONGS = {
+  menu(beat, wait) { waltz(beat, wait, "sine", 0.8); },
+  village(beat, wait) { waltz(beat, wait, "triangle", 1); },
+  fight(beat, wait) {
+    const bass = FIGHT_BASS[beat % 16], boss = fighting && survivors.some(s => s.revealed && bossPart(s) === 3);
+    if (bass) play("sawtooth", bass, bass * 0.98, 0.15, 0.13, wait);
+    if (beat % 4 === 0) play("sine", 112, 38, 0.14, 0.34, wait);
+    if (beat % 4 === 2) hiss(5200, 0.04, 0.12 * MUSIC, wait, 0.3);
+    if (beat % 32 === 28 || boss && beat % 8 === 4) play("sawtooth", 311, 294, 0.5, 0.045, wait, -0.4);
+  },
+  road(beat, wait) { const low = pick([110, 130.8, 146.8, 98]); play("sine", low, low, 3.4, 0.11, wait); if (beat % 2) play("triangle", low * 3, low * 2.97, 2.2, 0.018, wait + 1.2, rand(-0.8, 0.8)); },
+  bunker(beat, wait) { const side = rand(-0.9, 0.9); for (let i = 0; i < 3; i++) play("sine", 1500 - i * 40, 950, 0.07, 0.06 / (i + 1), wait + i * 0.22, side); if (beat % 2) play("sine", 65, 62, 3, 0.13, wait); }      // water drops
+};
+function moodNow() {
+  if (!audio || muted || !MUSIC) return "";
+  if (state === "title" || state === "slots" || state === "loading") return "menu";
+  if (state === "talking" || state === "shop" || state === "notes") return song.mood;             // the same song goes on
+  if (state !== "playing") return "";                                                             // films have their own sounds
+  if (fighting || car.driving || enemiesNear()) { song.fightUntil = clock() + 2; return "fight"; }
+  if (clock() < song.fightUntil && song.mood === "fight") return "fight";
+  return chapter === 3 ? "bunker" : villageHere() && chapter === 2 ? "village" : "road";
+}
+function updateMusic() {
+  const mood = moodNow();
+  if (mood !== song.mood) { song.mood = mood; song.beat = 0; song.next = audio ? audio.currentTime + 0.1 : 0; }
+  if (!mood) return;
+  if (song.next < audio.currentTime - 1) song.next = audio.currentTime;                           // you were in another tab
+  while (song.next < audio.currentTime + 0.12) { SONGS[mood](song.beat++, Math.max(0, song.next - audio.currentTime)); song.next += BEAT[mood]; }
+}
+
+// ============================================================
+// HELP FOR NEW PLAYERS: a short line that goes away when you have done it
+// ============================================================
+const learned = { walk: false, shoot: false, talk: false, trade: false };
+function hintNow() {
+  if (state !== "playing" || car.driving) return "";
+  if (kit.medkits && player.health < maxHealth() * 0.4) return touch ? "ცუდად ხარ! შეეხე წამლის ღილაკს." : "ცუდად ხარ! დააჭირე H-ს და იმკურნალე.";
+  if (chapter === 3) return "";
+  if (chapter === 1 && player.x > 6) learned.walk = true;
+  if (chapter === 1 && !learned.walk) return touch ? "მარცხენა ცერით იარე მარჯვნივ, ბანაკისკენ." : "დააჭირე D-ს და იარე მარჯვნივ, ბანაკისკენ.";
+  if (!learned.shoot && claws.some(c => c.awake && dist(c, player) < 9)) return touch ? "ისროლე! გეჭიროს წითელი ღილაკი." : "ისროლე! გეჭიროს F ან მაუსის ღილაკი.";
+  if (chapter === 1 || enemiesNear()) return "";
+  if (!learned.trade && villageHere() && peopleWithYou()) return "მიდი ვაჭართან. ადამიანი აქ უსაფრთხოდ დარჩება, შენ კი ფულს მიიღებ.";
+  if (!learned.talk && survivors.some(s => !s.met && !s.following && !s.revealed && dist(s, player) < 9)) return "მიდი ახლოს და ელაპარაკე. სამივე კითხვა დაუსვი!";
+  return "";
+}
+function drawHint(mid, y) {
+  const words = hintNow(); if (!words) return;
+  const size = Math.max(20, smallest); setFont(size);
+  const wide = Math.min(uiWidth - 40, ctx.measureText(words).width + 50), lift = Math.sin(clock() * 3) * 2;
+  box(mid - wide / 2, y - 22 + lift, wide, 44, "rgba(8,8,13,0.82)"); box(mid - wide / 2, y - 22 + lift, 5, 44, YELLOW);
+  text(words, mid + 3, y + lift, size, "#fff", "center", wide - 30);
+}
+// The end screen tells you how to find an ending you have not seen yet.
+const ENDING_HINTS = { "ALONE": "რა მოხდება, თუ ბუნკერში ლენას გარეშე წახვალ?", "YOU MADE IT": "რა მოხდება, თუ ბუნკერში მკვლელს იპოვი?",
+  "YOU LET ONE IN": "რა მოხდება, თუ მკვლელს ვერავინ იპოვის?", "THE DOOR STAYS SHUT": "რა მოხდება, თუ ხალხს გზაზე დატოვებ?" };
+function nextEndingWords() {
+  if (endTitle === "YOU DIED" || slotNumber === null) return "";
+  const next = ENDINGS.find(name => !slots[slotNumber].endings.includes(name));
+  return next ? "სხვა ფინალი:  " + ENDING_HINTS[next] : "ოთხივე ფინალი ნახე!";
+}
+const endNumbers = () => (chapter > 1 ? "გადარჩენილი ადამიანები: " + endSaved : "") + (slotNumber !== null && slots[slotNumber].broken ? (chapter > 1 ? "        " : "") + "განადგურებული რობოტები: " + slots[slotNumber].broken : "");
 
 // ============================================================
 // PHONES. Your left thumb walks, your right thumb shoots. The buttons "press" the same keys as on a computer.
@@ -2733,8 +3196,8 @@ function drawPhoneUI(w) {
   if (state === "slots") drawPhoneSlots(w, mid);
   else if (state === "loading") { ctx.save(); ctx.translate(0, -140); drawLoading(w, mid); ctx.restore(); }
   else if (state === "title") {
-    box(0, -400, w, 1520, "rgba(8,8,13,0.8)");
-    text("DEAD SIGNAL", mid, 84, 58);
+    ctx.save(); ctx.scale(2 / 3, 2 / 3); drawTitleArt(w * 1.5, 720); ctx.restore();
+    text("DEAD SIGNAL", mid, 84, 66);
     text("ომი დასრულდა. რობოტები არ გაჩერებულან.", mid, 148, 21);
     text("მარცხენა ცერით იარე, მარჯვენათი ისროლე.", mid, 206, 20, YELLOW);
     text("სროლის ღილაკი თვითონ უმიზნებს. სხვაგან სასროლად გაასრიალე.", mid, 238, 18, YELLOW);
@@ -2748,7 +3211,7 @@ function drawPhoneUI(w) {
     if (ENDINGS.includes(endTitle)) text("ENDING " + (ENDINGS.indexOf(endTitle) + 1) + " / " + ENDINGS.length, mid, 28, 17, "#a5a5b0");
     text(endTitle, mid, 76, 50);
     endText.forEach((line, i) => text(line, mid, 136 + i * 31, 20));
-    if (chapter > 1) text("გადარჩენილი ადამიანები: " + endSaved, mid, 320, 23, YELLOW);
+    text(endNumbers(), mid, 316, 21, YELLOW); text(nextEndingWords(), mid, 345, 16, "#bff0c6");
     const died = endTitle === "YOU DIED";
     button(mid - 340, 362, 330, 76, died && chapter === 3 ? (fighting ? "ისევ იბრძოლე" : "ეს დღე თავიდან") : died && chapter === 2 ? "თავიდან სცადე" : "თავიდან ითამაშე", "KeyR", YELLOW,
       died && chapter === 2 ? (savedRoad ? VILLAGE_NAMES[savedRoad.village - 1] : "ბანაკიდან") : "");
@@ -2763,6 +3226,7 @@ function drawPhoneUI(w) {
   } else {                                                        // playing, talking or paused
     const top = -sheet().extra;                                   // tablets are taller: use the real top of the screen
     ctx.save(); ctx.translate(0, top);
+    drawTopShade(w, 0, 130);
     box(14, 14, 224, 30, "rgba(8,8,13,0.8)"); box(16, 16, 220 * player.health / maxHealth(), 26, "#bf332e");
     text("სიცოცხლე " + player.health + " / " + maxHealth(), 24, 30, 17, "#fff", "left", 206);
     if (chapter > 1) text("ფული " + kit.money, 16, 62, 17, YELLOW, "left");
@@ -2776,7 +3240,7 @@ function drawPhoneUI(w) {
     if (state === "playing" && time < messageUntil) twoLines(message, mid, messageAt, message.length > 52 ? 20 : 23, "#fff", "center", 860);
     ctx.restore();
     if (actCard && state === "playing") { ctx.save(); ctx.translate(0, -100); drawActCard(mid); ctx.restore(); }
-    if (state === "playing") drawRoundButtons();
+    if (state === "playing") { drawHint(mid, 440); drawRoundButtons(); }
     if (state === "talking") drawPhoneTalk(w, mid);
     if (state === "paused") {
       box(0, -400, w, 1520, "rgba(8,8,13,0.8)");
@@ -2789,14 +3253,19 @@ function drawPhoneUI(w) {
 // ---------- The loop: runs about 60 times a second, like Update() in Unity ----------
 let before = performance.now();
 function frame(now) {
+  requestAnimationFrame(frame);                          // ask for the next picture first, so one mistake never stops the game
   const dt = Math.min(0.05, (now - before) / 1000);
   before = now;
   const sharp = Math.min(devicePixelRatio || 1, touch ? 2 : 4);
   const w = Math.round(innerWidth * sharp), h = Math.round(innerHeight * sharp);
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; canvas.style.width = innerWidth + "px"; canvas.style.height = innerHeight + "px"; }
-  if (sideways()) { letGo(); drawTurnPhone(w, h); requestAnimationFrame(frame); return; }       // the game waits
+  if (sideways()) { letGo(); drawTurnPhone(w, h); return; }       // the game waits
 
-  if (state === "playing") { aimAndShoot(); chapter === 3 ? updateBunker(dt) : update(dt); if (slotNumber !== null) slots[slotNumber].seconds += dt; }
+  if (state === "playing") {
+    aimAndShoot();
+    const parts = dt > 0.026 ? 2 : 1;                       // a slow phone takes two small steps, so nothing jumps through a wall
+    for (let i = 0; i < parts && state === "playing"; i++) chapter === 3 ? updateBunker(dt / parts) : update(dt / parts);
+    if (slotNumber !== null) slots[slotNumber].seconds += dt; }
   else mouse.held = false;
   if (state === "loading") updateLoading(dt);
   if (state === "intro") updateIntro(dt);
@@ -2805,7 +3274,7 @@ function frame(now) {
   // The camera glides in scenes, and stays on you while you play.
   canvas.style.cursor = state === "slots" || state === "shop" || state === "notes" ? "pointer" : "crosshair";
   let target = state === "story" && focus ? focus : car.driving ? { x: car.x + 4, y: car.y } : player;
-  updateEngine();
+  updateEngine(); updateMusic();
   if (chapter === 3) {                                      // stop at the walls of the bunker
     const high = unitsTall() / 2, half = high * w / h, inMap = (v, size, edge) => edge * 2 > size + 1 ? size / 2 : Math.max(edge - 0.5, Math.min(size + 0.5 - edge, v));
     target = { x: inMap(target.x, BUNKER_W, half), y: inMap(target.y, BUNKER_H, high) };
@@ -2813,14 +3282,18 @@ function frame(now) {
   const glide = state === "story" ? 1 - Math.exp(-3.5 * dt) : 1 - Math.exp(-14 * dt);
   view.x += (target.x - view.x) * glide; view.y += (target.y - view.y) * glide;
   if (chapter !== 3 && dist(view, player) > 25) { view.x = player.x; view.y = player.y; }
+  shaking = Math.max(0, shaking - 3.2 * dt * (0.3 + shaking));
+  const jolt = state === "playing" || state === "story" ? shaking * h / unitsTall() * 0.28 : 0;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = "#08080c"; ctx.fillRect(0, 0, w, h);                   // wipe the last picture away
+  ctx.setTransform(1, 0, 0, 1, rand(-jolt, jolt), rand(-jolt, jolt));
+  if (!["title", "slots", "loading", "intro"].includes(state)) chapter === 3 ? drawBunkerWorld(w, h) : drawWorld(w, h);      // these screens cover everything
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  chapter === 3 ? drawBunkerWorld(w, h) : drawWorld(w, h);
+  if (state === "playing") drawHurt(w, h);
   // Shrink the text on narrow windows so that it still fits.
   const page = sheet(), scale = page.scale * sharp;
   smallest = touch ? 11.5 / page.scale : 0;
   ctx.setTransform(scale, 0, 0, scale, 0, page.extra * scale);
   drawUI(page.width);
-  requestAnimationFrame(frame);
 }
 buildWorld();
 requestAnimationFrame(frame);
