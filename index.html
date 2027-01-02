@@ -27,7 +27,7 @@ const ROCK_COUNT = 255, BULLET_SPEED = 18;
 
 // ---------- Dialogue: add your own lines here ----------
 let touch = matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 0 && /Android|iPhone|iPad|Mobile/.test(navigator.userAgent);      // true on a phone. A key or a mouse turns it off, a finger turns it on.
-const VERSION = "ვერსია 27";
+const VERSION = "ვერსია 28";
 
 const QUESTIONS = ["საიდან მოხვედი?", "ბოლოს როდის ჭამე?", "ყველაზე მეტად რა გენატრება?"];
 const NORMAL = [
@@ -218,38 +218,132 @@ function finishPicture(pixels, more = {}) {
 const mirror = half => half.map(row => row + [...row].reverse().join(""));
 const emptyPixels = (wide, high) => Array.from({ length: high }, () => Array(wide).fill(null));
 
-// A person (or soldier, or child) whose skin tears open. cover says how much of the skin is still there, from 0 to 1.
-function tornPicture(map, coat = "#6e6040", hair = "#55492f", cover = 0.5) {
-  const skin = { c: coat, h: hair, s: "#deae87", e: "#292426", b: "#292426", w: "#e8e4da", r: "#b3261d", t: "#9c6b3c", m: "#9ea8b3", ...JOB_COLOURS };
-  const frames = [0, 1].map(frame => {
-    const pixels = mirror(SKELETON).map(row => [...row].map(letter => METAL[letter] || null));
-    for (let y = 0; y < 22; y++) for (let x = 0; x < 16; x++) {
-      const letter = map[(y >> 1) - 11 + map.length]?.[x >> 1]; if (!letter || letter === ".") continue;
-      const tear = cover * 16 + Math.sin(y * 1.3) * 1.6 + Math.sin(y * 2.9) * 1.1;             // a ragged edge from top to bottom
-      if (x > tear) continue;
-      pixels[y + 2][x + 2] = x > tear - 1 ? "#7a1f18" : skin[letter];                          // a red edge where it tears
-    }
-    if (frame) for (let y = 21; y < 25; y++) for (let x = 0; x < 20; x++) if (x < 3 || x > 16) pixels[y][x] = pixels[y + 1]?.[x] || null;      // its claws open and close
-    return finishPicture(pixels);
+// ---------- How robots walk ----------
+// A robot has parts: a body, two arms and two legs. The code moves the parts, so every step is a new picture.
+// way: 1 is right, -1 is left, 0 is down or up, "stand" is standing still.
+const WALK_FRAMES = 12;             // pictures in two steps (left foot, right foot)
+const dimmed = {};                  // the arm and the leg on the far side are darker
+const dim = colour => dimmed[colour] ||= "#" + [1, 3, 5].map(i => Math.round(parseInt(colour.slice(i, i + 2), 16) * 0.62).toString(16).padStart(2, "0")).join("");
+
+// Where a foot is. First it stands on the ground and the body moves over it. Then it lifts and swings to the front.
+function footAt(turn) {
+  const t = turn - Math.floor(turn);
+  return t < 0.5 ? { along: 1 - t * 4, up: 0 } : { along: -Math.cos((t - 0.5) * 2 * Math.PI), up: Math.sin((t - 0.5) * 2 * Math.PI) };
+}
+// A line that is a few pixels wide. across is its colours from left to right.
+function drawBone(pixels, x1, y1, x2, y2, across) {
+  const steps = Math.ceil(Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1), 1));
+  for (let i = 0; i <= steps; i++) across.forEach((colour, k) => {
+    const x = Math.round(x1 + (x2 - x1) * i / steps - across.length / 2 + k), y = Math.round(y1 + (y2 - y1) * i / steps);
+    if (pixels[y] && x >= 0 && x < pixels[0].length) pixels[y][x] = colour;
   });
-  return { ...frames[0], frames, speed: 220, scale: 1.25, under: 2, eyes: [[0.19, -0.31]].concat(cover < 0.3 ? [[-0.19, -0.31]] : []) };
+}
+function robotPose(robot, way, frame) {
+  const pixels = emptyPixels(robot.wide, robot.high), middle = robot.wide / 2, left = middle - robot.body[0].length / 2, standing = way === "stand", sideways = way === 1 || way === -1;
+  const turn = standing ? 0 : frame / WALK_FRAMES, hipY = robot.top + robot.hip;
+  const down = standing ? (frame === 1 || frame === 2 ? 1 : 0) : Math.round((Math.cos(turn * 4 * Math.PI) + 1) / 2 * robot.bounce);      // the body is low when both feet are on the ground
+  const sway = way === 0 ? Math.round(-Math.sin(turn * 2 * Math.PI) * 1.2) : 0, far = sideways ? way : 0;
+  const put = (x, y, colour) => { x = Math.round(x); y = Math.round(y); if (pixels[y] && x >= 0 && x < robot.wide) pixels[y][x] = colour; };
+  const lean = y => sideways ? way * robot.lean * (1 - y / robot.hip) : 0;
+
+  const leg = side => {
+    const foot = standing ? { along: 0, up: 0 } : footAt(turn + (side > 0 ? 0.5 : 0)), shade = side === far ? list => list.map(dim) : list => list;
+    const x1 = middle + side * robot.hips * (sideways ? 0.55 : 1) + sway, y1 = hipY + down;
+    const x2 = sideways ? middle + side * robot.hips * 0.3 + way * foot.along * robot.step : middle + side * (robot.hips + 1), y2 = robot.ground - 2 - foot.up * robot.lift - (side === far ? 1 : 0) + (way === 0 ? foot.along - 1 : 0);
+    let kneeX = (x1 + x2) / 2 + side * (1 + foot.up), kneeY = (y1 + y2) / 2 - foot.up;
+    if (sideways) {                                       // the knee bends to the front
+      const long = Math.hypot(x2 - x1, y2 - y1) || 1, bend = Math.sqrt(Math.max(1, robot.bone ** 2 - long ** 2 / 4));
+      kneeX = (x1 + x2) / 2 + way * bend * (y2 - y1) / long; kneeY = (y1 + y2) / 2 - way * bend * (x2 - x1) / long;
+    }
+    const { thigh, shin, foot: sole } = robot.legs(side);
+    drawBone(pixels, x1, y1, kneeX, kneeY, shade(thigh)); drawBone(pixels, kneeX, kneeY, x2, y2, shade(shin));
+    for (const y of [0, 1]) drawBone(pixels, kneeX, kneeY - y, kneeX, kneeY - y, shade([METAL.d, METAL.l, METAL.d]));
+    const toe = sideways ? way * sole[0].length * 0.2 : side * 0.5;
+    sole.forEach((row, i) => drawBone(pixels, x2 + toe, y2 + i, x2 + toe, y2 + i, shade(way === -1 ? [...row].reverse() : row)));
+  };
+  const arm = side => {
+    const full = standing ? 0 : side * Math.cos(turn * 2 * Math.PI), [from, to] = robot.arm;
+    const swing = sideways && way * full * side < 0 ? full * 0.35 : full;                  // a smaller swing in front of the body, so you can see the legs
+    for (let y = from; y < robot.body.length; y++) for (let x = 0; x < robot.armWide; x++) {
+      const at = side < 0 ? x : robot.body[0].length - 1 - x, colour = robot.body[y][at]; if (!colour) continue;
+      const low = Math.max(0, (y - from) / (to - from)), bend = swing > 0 ? low * (1 + low * 0.4) : low;
+      const dx = sideways ? way * swing * robot.swing * bend + lean(from) - side * robot.tuck : sway - side * Math.max(0, swing) * 2 * low;
+      const dy = down + (way === 0 ? Math.round(swing * robot.bounce * 0.8) : -Math.round(Math.abs(swing) * low));
+      put(left + at + dx, robot.top + y + dy, side === far ? dim(colour) : colour);
+    }
+  };
+  const sides = sideways ? [far, -far] : Math.cos(turn * 2 * Math.PI) > 0 ? [1, -1] : [-1, 1];        // the far side first
+  sides.forEach(leg);
+  if (sideways) arm(far);
+  for (let y = 0; y <= robot.hip; y++) for (let x = 0; x < robot.body[0].length; x++) {
+    const isArm = y >= robot.arm[0] && (x < robot.armWide || x >= robot.body[0].length - robot.armWide), colour = robot.body[y][x];
+    if (colour && !isArm) put(left + x + lean(y) + sway, robot.top + y + down, robot.glow?.(colour, x, y, frame) || colour);
+  }
+  if (sideways) arm(-far); else { arm(-1); arm(1); }
+  const eyes = robot.eyes.map(([x, y]) => [(left + x + lean(y) + sway - middle) * robot.pixel, (robot.top + y + down - robot.high / 2) * robot.pixel]);
+  return { pixels, eyes };
+}
+// Pictures are made when the game needs them for the first time.
+function walkingPicture(pose, more) {
+  const made = {}, look = (way, frame) => made[way + " " + frame] ||= (({ pixels, eyes }) => finishPicture(pixels, { eyes }))(pose(way, frame));
+  return { ...look("stand", 0), look, ...more };
+}
+// Which picture to show now. The further a robot walks, the further its legs move, so its feet don't slide.
+function robotLook(thing, picture, size) {
+  const now = performance.now(), dx = thing.x - (thing.seenX ?? thing.x), dy = thing.y - (thing.seenY ?? thing.y), moved = Math.hypot(dx, dy), pushed = time < thing.pushedUntil;
+  if (moved > 0.002 && moved < 2 && !pushed) {
+    thing.steps = (thing.steps || 0) + Math.min(moved / (picture.stride * size), (now - thing.seenAt) / 250);      // never more than 4 turns in a second
+    thing.goX = (thing.goX || 0) * 0.8 + dx / moved * 0.2; thing.goY = (thing.goY || 0) * 0.8 + dy / moved * 0.2;
+    thing.walkUntil = now + 120;
+  }
+  thing.seenX = thing.x; thing.seenY = thing.y; thing.seenAt = now;
+  if (pushed && thing.look) return thing.look;
+  if (!(now < thing.walkUntil)) { thing.sideways = false; return picture.look("stand", Math.floor(now / 260) % 4); }
+  thing.sideways = Math.abs(thing.goX) > Math.abs(thing.goY) * (thing.sideways ? 0.6 : 0.9);
+  const frame = Math.floor(thing.steps * WALK_FRAMES) % WALK_FRAMES;
+  return thing.sideways ? picture.look(Math.sign(thing.goX) || 1, frame) : picture.look(0, thing.goY < 0 ? WALK_FRAMES - 1 - frame : frame);
+}
+const monsterSize = () => 2.1 * (1 - 0.35 * Math.max(0, ((monster.riseUntil || 0) - time) / 0.6));
+function drawRobot(thing, picture, size, shake = 0) {
+  thing.look = robotLook(thing, picture, size);
+  ctx.fillStyle = "rgba(0,0,0,0.3)"; ctx.beginPath();
+  ctx.ellipse(thing.x, thing.y + size * picture.feet - 0.03, size * picture.feet * 0.72, size * picture.feet * 0.2, 0, 0, Math.PI * 2); ctx.fill();
+  drawPicture({ x: thing.x + rand(-shake, shake), y: thing.y + rand(-shake, shake), flash: thing.flash, look: thing.look }, picture, size);
+}
+
+// A person (or soldier, or child) whose skin tears open. cover says how much of the skin is still there, from 0 to 1.
+function tornPose(map, coat = "#6e6040", hair = "#55492f", cover = 0.5) {
+  const skin = { c: coat, h: hair, s: "#deae87", e: "#292426", b: "#292426", w: "#e8e4da", r: "#b3261d", t: "#9c6b3c", m: "#9ea8b3", ...JOB_COLOURS };
+  const body = mirror(SKELETON).map(row => [...row].map(letter => METAL[letter] || null));
+  for (let y = 0; y < 22; y++) for (let x = 0; x < 16; x++) {
+    const letter = map[(y >> 1) - 11 + map.length]?.[x >> 1]; if (!letter || letter === ".") continue;
+    const tear = cover * 16 + Math.sin(y * 1.3) * 1.6 + Math.sin(y * 2.9) * 1.1;             // a ragged edge from top to bottom
+    if (x <= tear) body[y + 2][x + 2] = x > tear - 1 ? "#7a1f18" : skin[letter];              // a red edge where it tears
+  }
+  const { m, l, d } = METAL, cloth = "#292426";
+  return { body, wide: 30, high: 40, top: 1, ground: 31, hip: 20, hips: 3, step: 5.5, lift: 4, bone: 5.6, bounce: 1, lean: 1.6, arm: [13, 24], armWide: 5, swing: 4, tuck: 1, pixel: 1 / 16,
+    eyes: [[13, 8]].concat(cover < 0.3 ? [[7, 8]] : []),
+    legs: side => ({ thigh: side < 0 && cover > 0.3 ? [cloth, cloth, "#3a3438"] : [d, m, l], shin: [m, l], foot: [[d, m, l, m], [d, d, d, d]] }) };
+}
+const TORN = { scale: 30 / 16, under: 9, feet: 11 / 16, stride: 1.6 };
+function tornPicture(map, coat, hair, cover) {
+  const robot = tornPose(map, coat, hair, cover);
+  return walkingPicture((way, frame) => robotPose(robot, way, frame), TORN);
 }
 
 // The third kind. Every part of the fight it loses more skin, and more legs come out of its back.
 function thirdPicture(coat, hair, part = 1, map = PERSON) {
-  const torn = tornPicture(map, coat, hair, [0, 0.62, 0.42, 0.16][part]);
-  const frames = [0, 1, 2, 3].map(frame => {
-    const wide = 44, high = 40, limbs = emptyPixels(wide, high), middle = wide / 2;
+  const robot = tornPose(map, coat, hair, [0, 0.62, 0.42, 0.16][part]);
+  return walkingPicture((way, frame) => {
+    const wide = 54, high = 52, limbs = emptyPixels(wide, high), middle = wide / 2, standing = way === "stand", body = robotPose(robot, way, frame), push = standing ? 0 : way * 2;
     for (const side of part === 1 ? [1] : [-1, 1]) for (let i = 0; i < part; i++) {
-      const wave = Math.sin(frame / 4 * Math.PI * 2 + i * 2 + side) * 1.6, x = middle + side * 4, y = 19 + i;
-      const kneeX = middle + side * (12 + i * 2), kneeY = 7 + i * 7 + wave, footX = middle + side * (19 - i), footY = 19 + i * 7 - wave;
+      const turn = frame / (standing ? 4 : WALK_FRAMES) * Math.PI * 2 + i * 2.1 + (side > 0 ? Math.PI : 0), big = standing ? 1 : 2.6, along = Math.cos(turn) * big, up = Math.max(0, Math.sin(turn)) * big;
+      const x = middle + side * 4 + push, y = 19 + i, kneeX = middle + side * (12 + i * 2) + along * 0.5 + push, kneeY = 8 + i * 7 - up, footX = middle + side * (20 - i) + along, footY = 20 + i * 7 - up * 1.2;
       pixelLine(limbs, x, y, kneeX, kneeY, METAL.d, 2); pixelLine(limbs, kneeX, kneeY, footX, footY, METAL.m, 2); pixelLine(limbs, footX, footY - 3, footX + side, footY + 2, part === 3 ? METAL.r : METAL.l, 1);
     }
-    const body = torn.frames[frame >> 1].normal.getContext("2d").getImageData(0, 0, 20, 26).data;
-    for (let y = 0; y < 26; y++) for (let x = 0; x < 20; x++) { const k = (y * 20 + x) * 4; if (body[k + 3] && body[k + 2] !== 16) limbs[y + 7][x + 12] = `rgb(${body[k]},${body[k + 1]},${body[k + 2]})`; }
-    return finishPicture(limbs);
-  });
-  return { ...frames[0], frames, speed: 130, scale: 44 / 16, under: 9, eyes: torn.eyes };
+    body.pixels.forEach((row, y) => row.forEach((colour, x) => { if (colour) limbs[y + 6][x + 12] = colour; }));
+    return { pixels: limbs, eyes: body.eyes };
+  }, { scale: 54 / 16, under: 15, feet: 11 / 16, stride: 1.7 });
 }
 function pixelLine(pixels, x1, y1, x2, y2, colour, thick = 1) {
   const steps = Math.ceil(Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1), 1));
@@ -295,13 +389,15 @@ const clawPictures = CLAW_LOOKS.map((look, level) => {
 });
 const clawPicture = clawPictures[0];
 // Which picture to show now. Robots have more than one, so they move.
-const nowPicture = (picture, seed = 0) => picture.frames ? picture.frames[Math.floor(performance.now() / picture.speed + seed) % picture.frames.length] : picture;
-const robotPicture = tornPicture(CHILD, "#5b6f86", "#6b4a2b", 0.45), woundedRobotPicture = tornPicture(WOUNDED, "#6e6040", "#55492f", 0.5);
+const nowPicture = (picture, seed = 0) => picture.look ? picture.look("stand", Math.floor(performance.now() / 260) % 4) : picture.frames ? picture.frames[Math.floor(performance.now() / picture.speed + seed) % picture.frames.length] : picture;
+const tearingPictures = [0.9, 0.7, 0.45, 0.2].map(cover => tornPicture(CHILD, "#5b6f86", "#6b4a2b", cover)), robotPicture = tearingPictures[2], woundedRobotPicture = tornPicture(WOUNDED, "#6e6040", "#55492f", 0.5);
 const monsterPicture = (() => {
-  const colours = { ...METAL, c: "#5b6f86", h: "#6b4a2b" };
-  const frames = [0, 1].map(frame => finishPicture(mirror(GIANT).map((row, y) => [...row].map((letter, x) => letter === "." ? null
-    : letter === "c" && x > 17 && (x + y) % 3 ? METAL.d : letter === "h" && x > 18 ? METAL.m : letter === "o" && frame ? "#ffe08a" : letter === "r" && frame && y > 13 && y < 22 ? "#d4200f" : colours[letter]))));
-  return { ...frames[0], frames, speed: 160, scale: 1.25, under: 0, eyes: [[-0.165, -0.37], [0.165, -0.37]] };
+  const colours = { ...METAL, c: "#5b6f86", h: "#6b4a2b" }, { m, l, d, k } = METAL;
+  const body = mirror(GIANT).map((row, y) => [...row].map((letter, x) => letter === "." ? null : letter === "c" && x > 17 && (x + y) % 3 ? d : letter === "h" && x > 18 ? m : colours[letter]));
+  const robot = { body, wide: 50, high: 46, top: 2, ground: 39, hip: 24, hips: 5, step: 8, lift: 5, bone: 7.6, bounce: 2, lean: 3, arm: [9, 30], armWide: 8, swing: 6, tuck: 2, pixel: 1.25 / 34, eyes: [[12.5, 6], [21.5, 6]],
+    legs: () => ({ thigh: [d, m, l, m, d], shin: [d, m, l, d], foot: [[d, m, m, l, l, m, d], [k, d, d, d, d, d, k]] }),
+    glow: (colour, x, y, frame) => frame % 2 ? undefined : colour === METAL.o ? "#ffe08a" : colour === METAL.r && y > 13 && y < 22 ? "#d4200f" : undefined };       // the fire in its chest
+  return walkingPicture((way, frame) => robotPose(robot, way, frame), { scale: 1.25 * 50 / 34, under: 7, feet: 16 * 1.25 / 34, stride: 1.25 });
 })();
 
 
@@ -785,7 +881,7 @@ function updateStory(dt) {
   // 3. The kid is not a kid
   if (monsterTime && !monster && time >= monsterTime) {
     bear = { x: kid.x, y: kid.y + 0.6, flash: 0 };
-    monster = { x: kid.x, y: kid.y, r: 0.8, health: 16, nextHit: time + 0.9, nextCharge: time + 2.5, flash: 0 };
+    monster = { x: kid.x, y: kid.y, r: 0.8, health: 16, nextHit: time + 0.9, nextCharge: time + 2.5, flash: 0, riseUntil: time + 0.6 };
     kid = { following: false };
     sounds.reveal(); sparks(monster, 40, undefined, 7, 0.7); smoke(monster, 10, 0.45); shakeScreen(1);
     showMessage("ეს ბავშვი არასდროს ყოფილა! ესროლე!");
@@ -793,6 +889,7 @@ function updateStory(dt) {
   if (!monster) return;
 
   // It walks at you, and sometimes charges.
+  if (time < monster.riseUntil) return;                                // first it stands up
   if (slide(monster, dt)) return;
   if (time > monster.nextCharge + 0.45) monster.nextCharge = time + rand(1.8, 3);
   moveTowards(monster, wayAround(monster, player, ROAD_THINGS), time > monster.nextCharge ? 8 : 3.6, dt);
@@ -1318,8 +1415,9 @@ function jumpAtYou(c, d, dt) {
 function drawClaw(c) {
   const level = c.level || 0;
   if (!c.awake) { circle(c.x, c.y, 0.3 + 0.03 * level, "rgba(25,14,8,0.17)"); return; }
-  const shaking = time < c.jumpStart ? 0.09 : 0;
-  drawPicture({ x: c.x + rand(-shaking, shaking), y: c.y + rand(-shaking, shaking), flash: c.flash, seed: c.seed }, clawPictures[level], clawSize(level));
+  const shaking = time < c.jumpStart ? 0.09 : 0, picture = clawPictures[level];
+  c.steps = (c.steps ?? c.seed ?? 0) + Math.min(0.5, Math.hypot(c.x - (c.seenX ?? c.x), c.y - (c.seenY ?? c.y)) * 3); c.seenX = c.x; c.seenY = c.y;       // the legs move only when it moves
+  drawPicture({ x: c.x + rand(-shaking, shaking), y: c.y + rand(-shaking, shaking), flash: c.flash, look: picture.frames[Math.floor(c.steps) % 4] }, picture, clawSize(level));
 }
 // Red eyes that you can see in the dark
 function drawClawEyes(c) {
@@ -1327,7 +1425,7 @@ function drawClawEyes(c) {
   drawEyes(c, clawPictures[c.level], clawSize(c.level), 0.05 + 0.014 * c.level);
 }
 function drawEyes(thing, picture, size, glow) {
-  for (const [x, y] of picture.eyes || []) {
+  for (const [x, y] of thing.look?.eyes || picture.eyes || []) {
     circle(thing.x + x * size, thing.y + y * size, glow * 2.6, "rgba(255,40,20,0.25)");
     circle(thing.x + x * size, thing.y + y * size, glow, "#ff4a36");
   }
@@ -1950,7 +2048,7 @@ function drawBunkerWorld(w, h) {
     if (time < p.chargeStart) {                              // shows where it will charge
       ctx.strokeStyle = "rgba(255,60,40,0.45)"; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + p.chargeX * 7.5, p.y + p.chargeY * 7.5); ctx.stroke();
     }
-    drawPerson({ ...p, x: p.x + rand(-shake, shake), y: p.y + rand(-shake, shake) }, p.picture, 1.3 + 0.15 * (bossPart(p) - 1));
+    drawRobot(p, p.picture, 1.3 + 0.15 * (bossPart(p) - 1), shake);
   }
   drawWeapon();
   drawBullets(); drawBits();
@@ -2187,13 +2285,14 @@ function hop(thing) {
   return now < (thing.walkUntil || 0) ? Math.abs(Math.sin(now / 85)) * 0.13 : 0;
 }
 function drawPerson(thing, picture, size) {
+  if (picture.look) { drawRobot(thing, picture, size); return; }
   const up = hop(thing);
   ctx.fillStyle = "rgba(0,0,0,0.25)"; ctx.beginPath();
   ctx.ellipse(thing.x, thing.y + size * 0.66, size * 0.4, size * 0.13, 0, 0, Math.PI * 2); ctx.fill();
   drawPicture({ x: thing.x, y: thing.y - up, flash: thing.flash }, picture, size);
 }
 function drawPicture(thing, picture, size) {
-  const look = nowPicture(picture, thing.seed), image = time < thing.flash ? look.red : look.normal;
+  const look = thing.look || nowPicture(picture, thing.seed), image = time < thing.flash ? look.red : look.normal;
   size *= picture.scale || 1;
   const height = size * image.height / image.width;
   ctx.drawImage(image, thing.x - size / 2, thing.y - height / 2, size, height);
@@ -2234,10 +2333,10 @@ function drawWorld(w, h) {
   if (bear) drawPicture(bear, bearPicture, 0.45);
   if (kid && kid.x) at(kid.y, () => {
     if (!kid.changing) drawPerson(kid, childPicture, 0.85);
-    else {                     // shaking, sparking, and flickering between boy and machine
-      const shaky = { x: kid.x + rand(-0.09, 0.09), y: kid.y + rand(-0.09, 0.09), flash: kid.flash };
-      const grow = 1 + 0.5 * Math.max(0, 1 - (monsterTime - time) / 1.4);
-      drawPicture(shaky, Math.random() < 0.5 ? childPicture : robotPicture, 0.85 * grow);
+    else {                     // shaking, sparking, and his skin tears open more and more
+      const done = Math.min(1, Math.max(0, 1 - (monsterTime - time) / 1.4)), shake = 0.03 + 0.07 * done, size = 0.85 * (1 + 0.6 * done * done);
+      const shaky = { x: kid.x + rand(-shake, shake), y: kid.y - (size - 0.85) * 0.6 + rand(-shake, shake), flash: kid.flash };      // it grows up from its feet
+      drawPicture(shaky, done < 0.15 ? childPicture : tearingPictures[Math.min(3, Math.floor((done - 0.15) * 4.8))], size);
       for (let i = 0; i < 5; i++) box(kid.x + rand(-0.9, 0.9), kid.y + rand(-0.9, 0.9), 0.08, 0.08, "#ffe680");
     }
   });
@@ -2259,7 +2358,7 @@ function drawWorld(w, h) {
     drawPicture({ x: 0, y: 0, flash: s.flash }, s.picture, 1); ctx.restore();
   }));
   if (sees(car.x, 15) && chapter === 2) at(car.y + 0.2, drawCar);
-  if (monster) at(monster.y, () => monster && drawPicture(monster, monsterPicture, 2.1));
+  if (monster) at(monster.y, () => monster && drawRobot(monster, monsterPicture, monsterSize()));
   queue.sort((a, b) => a[0] - b[0]).forEach(([, draw]) => draw());
   villages.forEach(v => { if (sees(v.x, 10)) drawVillageNames(v); });
   if (state !== "story" && !car.driving) survivors.forEach(s => {
@@ -2286,7 +2385,7 @@ function drawWorld(w, h) {
   claws.forEach(c => sees(c.x) && drawClawEyes(c));
   if (state !== "story") drawHunterMarks();
   survivors.forEach(s => s.revealed && sees(s.x) && drawEyes(s, s.picture, 1, 0.08));
-  if (monster) drawEyes(monster, monsterPicture, 2.1, 0.16);
+  if (monster) drawEyes(monster, monsterPicture, monsterSize(), 0.11);
   ctx.restore();
 }
 
