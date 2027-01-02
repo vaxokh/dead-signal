@@ -27,7 +27,7 @@ const ROCK_COUNT = 255, BULLET_SPEED = 18;
 
 // ---------- Dialogue: add your own lines here ----------
 let touch = matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 0 && /Android|iPhone|iPad|Mobile/.test(navigator.userAgent);      // true on a phone. A key or a mouse turns it off, a finger turns it on.
-const VERSION = "ვერსია 26";
+const VERSION = "ვერსია 27";
 
 const QUESTIONS = ["საიდან მოხვედი?", "ბოლოს როდის ჭამე?", "ყველაზე მეტად რა გენატრება?"];
 const NORMAL = [
@@ -1071,10 +1071,11 @@ const GUNS = {
   knife:   { name: "Knife",   wait: 0.18, reach: 1.9, knockBack: 10 }              // bigger knockBack pushes them further
 };
 const GUN_ORDER = ["pistol", "shotgun", "knife"];
+const MAX_MEDKITS = 1, MEDKIT_PRICE = 20;                                          // how many medkits you can carry
 const SHOP = [
   { name: "Fresh bread", words: () => "Run faster (" + kit.bread + " / 3)", price: 30, full: () => kit.bread >= 3, buy() { kit.bread++; } },
   { name: "Meat stew", words: () => "+" + stewHealth() + " health (" + kit.stew + " / 4)", price: 40, full: () => kit.stew >= 4, buy() { kit.stew++; player.health += stewHealth(); } },
-  { name: "Medkit", words: () => (touch ? "Heals 50" : "Press H to heal 50") + " (you have " + kit.medkits + ")", price: 20, full: () => kit.medkits >= 9, buy() { kit.medkits++; } },
+  { name: "Medkit", words: () => (touch ? "Heals 50" : "Press H to heal 50") + " (" + kit.medkits + " / " + MAX_MEDKITS + ")", price: MEDKIT_PRICE, full: () => kit.medkits >= MAX_MEDKITS, buy() { kit.medkits++; } },
   { name: "Shotgun", words: () => "4 bullets at once, only works up close", price: 80, full: () => kit.guns.includes("shotgun"), buy() { kit.guns.push("shotgun"); kit.gun = "shotgun"; } },
   { name: "Knife", words: () => "Very fast swings that push enemies back", price: 50, full: () => kit.guns.includes("knife"), buy() { kit.guns.push("knife"); kit.gun = "knife"; } }
 ];
@@ -1088,6 +1089,8 @@ function loadKit(saved) {
   if (!k.guns.includes("pistol")) k.guns.unshift("pistol");
   if (k.gun === "rifle") k.gun = "knife";
   if (!k.guns.includes(k.gun)) k.gun = "pistol";
+  const extra = Math.max(0, k.medkits - MAX_MEDKITS);                               // old files can have more: you get the money back
+  k.medkits -= extra; k.money += extra * MEDKIT_PRICE;
   return k;
 }
 const copy = thing => JSON.parse(JSON.stringify(thing));
@@ -1274,7 +1277,7 @@ function drawSaved(mid) {
   if (withYou) text("+ " + withYou + " შენთან ერთად", mid, 80, 16, "#ccd9e6");
 }
 function drawKit() {
-  text("ფული " + kit.money + "     Medkits " + kit.medkits + " (H)", 24, 70, 17, YELLOW, "left");
+  text("ფული " + kit.money + "     Medkit " + kit.medkits + " / " + MAX_MEDKITS + " (H)", 24, 70, 17, YELLOW, "left");
   text(kit.guns.map(g => (GUN_ORDER.indexOf(g) + 1) + " " + GUNS[g].name + (g === kit.gun ? " \u25c0" : "")).join("     "), 24, 95, 16, "#ccd9e6", "left");
 }
 
